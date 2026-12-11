@@ -1,0 +1,16 @@
+# ===============================================================
+# kebax integration: Windows, from an MSYS2 shell
+#
+# RUN FROM AN MSYS2 SHELL, not cmd or PowerShell
+# ===============================================================
+
+# ===== LIMINE =====
+# the binary branch ships prebuilt programs, so nothing to build
+
+LIMINE_TOOL  := $(LIMINE_DIR)/limine.exe
+LIMINE_BUILD := :
+
+# ===== UEFI =====
+# override with OVMF=path/to/OVMF_CODE.fd
+
+OVMF ?= $(dir $(shell command -v $(QEMU) 2>/dev/null))../share/edk2-x86_64-code.fd

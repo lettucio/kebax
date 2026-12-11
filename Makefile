@@ -1,39 +1,87 @@
 # ===============================================================
 # KEBAX
-# integration repo
+# integration repo / metarepo
 #
-# expects the sibling checkouts:
-#   ../nukleo  ../kapa  ../komienzo  ../koncha
+# combines the independent components into one bootable image:
+#   ../nukleo     kernel
+#   ../kapa       userspace runtime
+#   ../komienzo   init
+#   ../koncha     shell
+#
 # ===============================================================
+
+# ===== LAYOUT =====
 
 ROOT := $(abspath $(CURDIR)/..)
 
+NUKLEO   := $(ROOT)/nukleo
 KAPA     := $(ROOT)/kapa
 KOMIENZO := $(ROOT)/komienzo
 KONCHA   := $(ROOT)/koncha
-NUKLEO   := $(ROOT)/nukleo
 
+BUILD_DIR  := build
+ISO_DIR    := $(BUILD_DIR)/iso
+LIMINE_DIR := $(CURDIR)/limine
+
+# artifacts produced by the component repos
+KERNEL    := $(NUKLEO)/build/kebax.elf
 INIT_ELF  := $(KOMIENZO)/build/komienzo.elf
 SHELL_ELF := $(KONCHA)/build/koncha.elf
 
-VERSION   := $(shell cat $(NUKLEO)/VERSION.txt 2>/dev/null)
+# ===== VERSION =====
+
+VERSION := $(strip $(shell cat $(CURDIR)/VERSION.txt 2>/dev/null))
+
 ifeq ($(VERSION),)
-	ISO_NAME := kebax.iso
+  ISO_NAME := kebax.iso
 else
-	ISO_NAME := kebax-$(VERSION).iso
+  ISO_NAME := kebax-$(VERSION).iso
+endif
+RELEASE_NAME := release-$(VERSION)
+RELEASE_DIR  := $(CURDIR)/$(RELEASE_NAME)
+
+ISO := $(CURDIR)/$(ISO_NAME)
+SIG_NAME := $(ISO_NAME).sig
+
+# ===== PLATFORM =====
+
+ifeq ($(OS),Windows_NT)
+  PLATFORM ?= windows
+else
+  PLATFORM ?= linux
 endif
 
-NUKLEO_ISO := $(NUKLEO)/build/$(ISO_NAME)
+ifeq ($(wildcard Makefile.$(PLATFORM)),)
+  $(error unknown PLATFORM '$(PLATFORM)': there is no Makefile.$(PLATFORM))
+endif
 
-RELEASE_NAME  := release-$(VERSION)
-NUKLEO_RELEASE := $(NUKLEO)/$(RELEASE_NAME)
-RELEASE_DIR   := $(CURDIR)/$(RELEASE_NAME)
+include Makefile.$(PLATFORM)
+
+# ===== RUN =====
+
+QEMU      ?= qemu-system-x86_64
+SERIAL    ?= stdio
+GDB_PORT  ?= 10601
+QEMUFLAGS ?= -m 256M -serial $(SERIAL) -no-reboot -no-shutdown
+
+# ===== RELEASE =====
+
+GPG_KEY ?= retucio <erik@retucio.me>
+SIGN    ?= 1
 
 CHECK_ABI := $(CURDIR)/scripts/check-abi.sh
 
-.PHONY: all iso release kernel kapa komienzo koncha check-abi run clean
+.DEFAULT_GOAL := all
+
+.PHONY: all iso run run-uefi debug release verifyrelease cleanreleases \
+        kernel kapa komienzo koncha check-abi clean distclean
+
+# ===== COMPONENTS =====
 
 all: release
+
+kernel:
+	$(MAKE) -C $(NUKLEO)
 
 kapa:
 	$(MAKE) -C $(KAPA)
@@ -44,34 +92,101 @@ komienzo: kapa
 koncha: kapa
 	$(MAKE) -C $(KONCHA) KAPA=$(KAPA)
 
-kernel:
-	$(MAKE) -C $(NUKLEO)
-
 check-abi:
 	$(CHECK_ABI)
 
-iso: check-abi komienzo koncha
-	$(MAKE) -C $(NUKLEO) iso INIT_ELF=$(INIT_ELF) SHELL_ELF=$(SHELL_ELF)
-	cp $(NUKLEO_ISO) $(CURDIR)/$(ISO_NAME)
-	@echo ">> ISO copied to $(CURDIR)/$(ISO_NAME)"
+# ===== IMAGE =====
 
-release:
-	@if [ ! -d "$(NUKLEO_RELEASE)" ]; then \
-		echo ">> $(RELEASE_NAME) not found, building it"; \
-		$(MAKE) check-abi komienzo koncha && \
-		$(MAKE) -C $(NUKLEO) release INIT_ELF=$(INIT_ELF) SHELL_ELF=$(SHELL_ELF); \
-	fi
-	@echo ">> copying $(NUKLEO_RELEASE) -> $(RELEASE_DIR)"
+iso: $(ISO)
+
+$(ISO): check-abi kernel komienzo koncha limine.conf | $(LIMINE_TOOL)
+	@test -f "$(INIT_ELF)"  || { echo "error: $(INIT_ELF) not found"; exit 1; }
+	@test -f "$(SHELL_ELF)" || { echo "error: $(SHELL_ELF) not found"; exit 1; }
+	rm -rf $(ISO_DIR)
+	mkdir -p $(ISO_DIR)/boot/limine $(ISO_DIR)/EFI/BOOT
+	cp $(KERNEL) $(ISO_DIR)/boot/kebax.elf
+	cp $(INIT_ELF) $(ISO_DIR)/boot/komienzo.elf
+	cp $(SHELL_ELF) $(ISO_DIR)/boot/koncha.elf
+	cp limine.conf $(ISO_DIR)/boot/limine/
+	cp $(LIMINE_DIR)/limine-bios.sys $(LIMINE_DIR)/limine-bios-cd.bin \
+		$(LIMINE_DIR)/limine-uefi-cd.bin $(ISO_DIR)/boot/limine/
+	cp $(LIMINE_DIR)/BOOTX64.EFI $(ISO_DIR)/EFI/BOOT/
+	xorriso -as mkisofs -R -r -J \
+		-b boot/limine/limine-bios-cd.bin -no-emul-boot -boot-load-size 4 -boot-info-table \
+		-hfsplus -apm-block-size 2048 \
+		--efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image \
+		--protective-msdos-label $(ISO_DIR) -o $@
+	$(LIMINE_TOOL) bios-install $@
+	@echo ">> ISO ready: $@"
+
+# limine binaries and such
+$(LIMINE_TOOL):
+	git clone --depth=1 --branch=v11.x-binary https://github.com/limine-bootloader/limine.git $(LIMINE_DIR)
+	$(LIMINE_BUILD)
+
+# ===== RUN =====
+
+run: $(ISO)
+	$(QEMU) $(QEMUFLAGS) -cdrom $(ISO)
+
+run-uefi: $(ISO)
+	@test -f "$(OVMF)" || { echo "UEFI firmware not found at '$(OVMF)'. Set OVMF=path/to/OVMF_CODE.fd"; exit 1; }
+	$(QEMU) $(QEMUFLAGS) -cdrom $(ISO) -drive if=pflash,format=raw,readonly=on,file="$(OVMF)"
+
+# wait for GDB on :$(GDB_PORT)
+debug: $(ISO)
+	$(QEMU) $(QEMUFLAGS) -cdrom $(ISO) -gdb tcp::$(GDB_PORT) -S &
+	gdb $(KERNEL) -ex 'target remote localhost:$(GDB_PORT)' -ex 'break kmain' -ex 'continue'
+
+# ===== RELEASES =====
+
+release: $(ISO)
+	@test -n "$(VERSION)" || { echo "error: VERSION.txt is empty"; exit 1; }
 	@rm -rf "$(RELEASE_DIR)"
-	@cp -r "$(NUKLEO_RELEASE)" "$(RELEASE_DIR)"
+	@mkdir -p "$(RELEASE_DIR)"
+	@echo ">> copying $(ISO_NAME) -> $(RELEASE_DIR)/"
+	@cp "$(ISO)" "$(RELEASE_DIR)/$(ISO_NAME)"
+	@echo ">> generating checksums"
+	@cd "$(RELEASE_DIR)" && \
+		sha256sum "$(ISO_NAME)" > sha256sums.txt && \
+		b2sum "$(ISO_NAME)" > b2sums.txt
+ifeq ($(SIGN),1)
+	@echo ">> signing $(ISO_NAME) with $(GPG_KEY)"
+	@cd "$(RELEASE_DIR)" && \
+		gpg --detach-sign --output "$(SIG_NAME)" "$(ISO_NAME)"
+	@echo ">> exporting public key"
+	@cd "$(RELEASE_DIR)" && \
+		gpg --armor --export "$(GPG_KEY)" > release-key.asc
+	@echo ">> verifying signature"
+	@cd "$(RELEASE_DIR)" && \
+		gpg --verify "$(SIG_NAME)" "$(ISO_NAME)" >/dev/null 2>&1 || \
+		{ echo "error: signature verification failed"; exit 1; }
+else
+	@echo ">> SIGN=0, skipping signature"
+endif
+	@echo
+	@echo ">> release ready in $(RELEASE_DIR)/"
+	@ls -lh "$(RELEASE_DIR)"
 
-run: iso
-	$(MAKE) -C $(NUKLEO) run INIT_ELF=$(INIT_ELF) SHELL_ELF=$(SHELL_ELF)
+verifyrelease:
+	@test -d "$(RELEASE_DIR)" || { echo "error: no $(RELEASE_NAME)/"; exit 1; }
+	@cd "$(RELEASE_DIR)" && \
+		gpg --verify "$(SIG_NAME)" "$(ISO_NAME)" && \
+		sha256sum -c sha256sums.txt && \
+		b2sum -c b2sums.txt
+	@echo ">> release $(RELEASE_NAME) verified OK"
+
+cleanreleases:
+	rm -rf release-*/
+
+# ===== CLEAN =====
 
 clean:
 	$(MAKE) -C $(KAPA) clean
 	$(MAKE) -C $(KOMIENZO) clean
 	$(MAKE) -C $(KONCHA) clean
 	$(MAKE) -C $(NUKLEO) clean
-	rm -rf $(CURDIR)/release-*
-	rm -f $(CURDIR)/kebax*.iso
+	rm -rf $(BUILD_DIR) $(CURDIR)/kebax*.iso
+
+distclean: clean
+	rm -rf $(LIMINE_DIR)

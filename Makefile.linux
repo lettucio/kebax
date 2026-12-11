@@ -1,0 +1,13 @@
+# ===============================================================
+# kebax integration: Linux, WSL, and other Unix-like systems
+# GNU toolchain
+# ===============================================================
+
+# ===== LIMINE =====
+
+LIMINE_TOOL  := $(LIMINE_DIR)/limine
+LIMINE_BUILD := $(MAKE) -C $(LIMINE_DIR)
+
+# ===== UEFI =====
+
+OVMF ?= /usr/share/OVMF/OVMF_CODE_4M.fd
