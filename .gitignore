@@ -2,3 +2,6 @@ build/
 limine/
 release-*/
 kebax*.iso
+compile_commands.json
+.cache/
+*.zip
