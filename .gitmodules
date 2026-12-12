@@ -1,0 +1,19 @@
+[submodule "nukleo"]
+	path = nukleo
+	url = ../nukleo.git
+	branch = master
+
+[submodule "kapa"]
+	path = kapa
+	url = ../kapa.git
+	branch = master
+
+[submodule "komienzo"]
+	path = komienzo
+	url = ../komienzo.git
+	branch = master
+
+[submodule "koncha"]
+	path = koncha
+	url = ../koncha.git
+	branch = master

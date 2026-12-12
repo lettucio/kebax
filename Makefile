@@ -2,22 +2,20 @@
 # KEBAX
 # integration repo / metarepo
 #
-# combines the independent components into one bootable image:
-#   ../nukleo     kernel
-#   ../kapa       userspace runtime
-#   ../komienzo   init
-#   ../koncha     shell
+# combines the independent components (git submodules) into one bootable image:
+#   nukleo/     kernel
+#   kapa/       userspace runtime
+#   komienzo/   init
+#   koncha/     shell
 #
 # ===============================================================
 
 # ===== LAYOUT =====
 
-ROOT := $(abspath $(CURDIR)/..)
-
-NUKLEO   := $(ROOT)/nukleo
-KAPA     := $(ROOT)/kapa
-KOMIENZO := $(ROOT)/komienzo
-KONCHA   := $(ROOT)/koncha
+NUKLEO   := $(CURDIR)/nukleo
+KAPA     := $(CURDIR)/kapa
+KOMIENZO := $(CURDIR)/komienzo
+KONCHA   := $(CURDIR)/koncha
 
 BUILD_DIR  := build
 ISO_DIR    := $(BUILD_DIR)/iso
@@ -74,25 +72,36 @@ CHECK_ABI := $(CURDIR)/scripts/check-abi.sh
 .DEFAULT_GOAL := all
 
 .PHONY: all iso run run-uefi debug release verifyrelease cleanreleases \
+        submodules check-submodules \
         kernel kapa komienzo koncha check-abi clean distclean
+
+# ===== SUBMODULES =====
+
+submodules:
+	git submodule update --init --recursive
+
+check-submodules:
+	@test -f $(NUKLEO)/Makefile && test -f $(KAPA)/Makefile && \
+		test -f $(KOMIENZO)/Makefile && test -f $(KONCHA)/Makefile || \
+		{ echo "error: submodules are not initialized; run 'make submodules'"; exit 1; }
 
 # ===== COMPONENTS =====
 
 all: release
 
-kernel:
+kernel: | check-submodules
 	$(MAKE) -C $(NUKLEO)
 
-kapa:
+kapa: | check-submodules
 	$(MAKE) -C $(KAPA)
 
-komienzo: kapa
+komienzo: kapa | check-submodules
 	$(MAKE) -C $(KOMIENZO) KAPA=$(KAPA)
 
-koncha: kapa
+koncha: kapa | check-submodules
 	$(MAKE) -C $(KONCHA) KAPA=$(KAPA)
 
-check-abi:
+check-abi: | check-submodules
 	$(CHECK_ABI)
 
 # ===== IMAGE =====

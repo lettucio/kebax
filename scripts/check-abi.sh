@@ -1,24 +1,18 @@
 #!/bin/sh
-# verify that nukleo and kapa agree on the syscall ABI
+# verify that nukleo and kapa agree on the syscall ABI:
+# the syscall numbers (SYS_*) and the error numbers (E*)
 
 set -eu
 
-root=$(cd "$(dirname "$0")/../.." && pwd)
+root=$(cd "$(dirname "$0")/.." && pwd)
 nukleo=${NUKLEO:-"$root/nukleo"}
 kapa=${KAPA:-"$root/kapa"}
 
-kernel_abi="$nukleo/src/lib/syscall.h"
-kapa_abi="$kapa/include/kebax/syscall.h"
-
-for file in "$kernel_abi" "$kapa_abi"; do
-    if [ ! -f "$file" ]; then
-        echo "error: missing ABI header: $file" >&2
-        exit 1
-    fi
-done
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 
 extract() {
-    awk '/^[[:space:]]*#define[[:space:]]+SYS_[A-Z0-9_]+[[:space:]]/ {
+    awk -v re="$2" '$0 ~ "^[[:space:]]*#define[[:space:]]+" re "[[:space:]]" {
         name = $2
         $1 = ""
         $2 = ""
@@ -29,17 +23,32 @@ extract() {
     }' "$1" | LC_ALL=C sort
 }
 
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+compare() {
+    label=$1; kernel_abi=$2; kapa_abi=$3; pattern=$4
 
-extract "$kernel_abi" > "$tmp/kernel"
-extract "$kapa_abi" > "$tmp/kapa"
+    for file in "$kernel_abi" "$kapa_abi"; do
+        if [ ! -f "$file" ]; then
+            echo "error: missing ABI header: $file" >&2
+            exit 1
+        fi
+    done
 
-if ! diff -u --label "$kernel_abi" --label "$kapa_abi" \
-        "$tmp/kernel" "$tmp/kapa"; then
-    echo "error: syscall ABI drift between nukleo and kapa" >&2
-    exit 1
-fi
+    extract "$kernel_abi" "$pattern" > "$tmp/kernel"
+    extract "$kapa_abi" "$pattern" > "$tmp/kapa"
 
-entries=$(wc -l < "$tmp/kernel" | tr -d ' ')
-echo "syscall ABI: ok ($entries entries)"
+    if ! diff -u --label "$kernel_abi" --label "$kapa_abi" \
+            "$tmp/kernel" "$tmp/kapa"; then
+        echo "error: $label drift between nukleo and kapa" >&2
+        exit 1
+    fi
+
+    entries=$(wc -l < "$tmp/kernel" | tr -d ' ')
+    echo "$label: ok ($entries entries)"
+}
+
+compare "syscall ABI" "$nukleo/src/lib/syscall.h" \
+        "$kapa/include/kebax/syscall.h" 'SYS_[A-Z0-9_]+'
+compare "clock ABI" "$nukleo/src/lib/syscall.h" \
+        "$kapa/include/kebax/syscall.h" 'CLOCK_[A-Z0-9_]+'
+compare "errno ABI" "$nukleo/src/lib/errno.h" \
+        "$kapa/include/kebax/errno.h" 'E[A-Z0-9]+'
