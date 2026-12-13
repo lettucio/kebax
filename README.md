@@ -39,6 +39,7 @@ nukleo/      kernel
 kapa/        userspace runtime
 komienzo/    init
 koncha/      shell
+utils/       binaries
 ```
 
 clone with them:
