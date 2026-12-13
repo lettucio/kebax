@@ -17,3 +17,6 @@
 	path = koncha
 	url = ../koncha.git
 	branch = master
+[submodule "utils"]
+	path = utils
+	url = https://git.retucio.me/kebax/utils.git

@@ -1,54 +1,32 @@
 #!/bin/sh
-# verify that nukleo and kapa agree on the syscall ABI:
-# the syscall numbers (SYS_*) and the error numbers (E*)
-
+# fails if a generated abi file is stale: run `make abi`
 set -eu
-
-root=$(cd "$(dirname "$0")/.." && pwd)
-nukleo=${NUKLEO:-"$root/nukleo"}
-kapa=${KAPA:-"$root/kapa"}
-
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-
-extract() {
-    awk -v re="$2" '$0 ~ "^[[:space:]]*#define[[:space:]]+" re "[[:space:]]" {
-        name = $2
-        $1 = ""
-        $2 = ""
-        sub(/^[[:space:]]+/, "")
-        sub(/[[:space:]]*\/\/.*$/, "")
-        sub(/[[:space:]]+$/, "")
-        print name "=" $0
-    }' "$1" | LC_ALL=C sort
-}
-
-compare() {
-    label=$1; kernel_abi=$2; kapa_abi=$3; pattern=$4
-
-    for file in "$kernel_abi" "$kapa_abi"; do
-        if [ ! -f "$file" ]; then
-            echo "error: missing ABI header: $file" >&2
-            exit 1
-        fi
-    done
-
-    extract "$kernel_abi" "$pattern" > "$tmp/kernel"
-    extract "$kapa_abi" "$pattern" > "$tmp/kapa"
-
-    if ! diff -u --label "$kernel_abi" --label "$kapa_abi" \
-            "$tmp/kernel" "$tmp/kapa"; then
-        echo "error: $label drift between nukleo and kapa" >&2
-        exit 1
+here=$(cd "$(dirname "$0")/.." && pwd)
+ok=1
+check() {
+    if ! "$here/scripts/gen-abi.sh" "$1" | cmp -s - "$here/$2"; then
+        echo "error: $2 is out of date, run 'make abi'" >&2
+        ok=0
     fi
-
-    entries=$(wc -l < "$tmp/kernel" | tr -d ' ')
-    echo "$label: ok ($entries entries)"
 }
+check kernel nukleo/src/lib/abi.h
+check user   kapa/include/kebax/abi.h
+check asm    kapa/include/kebax/abi.inc
 
-compare "syscall ABI" "$nukleo/src/lib/syscall.h" \
-        "$kapa/include/kebax/syscall.h" 'SYS_[A-Z0-9_]+'
-compare "clock ABI" "$nukleo/src/lib/syscall.h" \
-        "$kapa/include/kebax/syscall.h" 'CLOCK_[A-Z0-9_]+'
-compare "errno ABI" "$nukleo/src/lib/errno.h" \
-        "$kapa/include/kebax/errno.h" 'E[A-Z0-9]+'
+# a syscall number must always be spelled SYS_*
+if grep -rnE 'sys_call[0-9]\(\s*(0[xX][0-9a-fA-F]+|[0-9]+)' \
+        "$here/nukleo/src" "$here/kapa/src" \
+        "$here/komienzo/src" "$here/koncha/src" "$here/utils/src" 2>/dev/null; then
+    echo "error: raw syscall number, use SYS_*" >&2
+    ok=0
+fi
+
+# assembly must include abi.inc instead of defining its own numbers
+if grep -rnE '%define\s+(SYS|ERR)_' "$here/nukleo/src" "$here/kapa/src" \
+        "$here/komienzo/src" "$here/koncha/src" "$here/utils/src" 2>/dev/null; then
+    echo "error: private SYS_/ERR_ define in assembly, %include abi.inc" >&2
+    ok=0
+fi
+
+[ "$ok" = 1 ] && echo "abi: ok"
+[ "$ok" = 1 ]

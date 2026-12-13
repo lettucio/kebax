@@ -1,0 +1,70 @@
+# kebax ABI: the ONE place syscall numbers, errors and shared constants live.
+#
+# to change anything: edit this file, run `make abi`, rebuild. nothing else in
+# the tree may spell out a number: code uses SYS_*, ERR_*, FD_*, ... only.
+#
+#   syscall  <name> <number>            -> SYS_<NAME>
+#   reserved <name> <number>            -> nothing yet, keeps the number free
+#   error    <NAME> <negative number> <text...>   -> ERR_<NAME>
+#   const    <NAME> <value>             -> #define NAME value
+#   c-begin / c-end                     -> lines in between are copied as is
+
+syscall  exit      0     # (code)
+syscall  read      1     # (fd, buf, count) -> bytes
+syscall  write     2     # (fd, buf, count) -> bytes
+syscall  open      3     # (path, len, flags) -> fd
+syscall  close     4     # (fd)
+syscall  stat      5     # (fd, KStat*)
+reserved seek      6
+reserved dup       7
+reserved pipe      8
+reserved ctl       9
+syscall  map       10    # (len) -> address of zeroed memory, rounded up to pages
+reserved unmap     11
+reserved protect   12
+syscall  spawn     13    # (path, len, argv, argc) -> pid
+syscall  wait      14    # (pid, &status, flags) -> pid
+syscall  getpid    15    # temporary
+syscall  yield     16    # ()
+syscall  sleep     17    # (ns)
+syscall  time      18    # (clock) -> ns
+syscall  tls       19    # (base) sets the thread pointer
+reserved mount     20
+reserved bind      21
+
+error INTR   -1   interrupted
+error SEGV   -2   bad pointer
+error BADF   -3   bad file: bad descriptor, or no such file or device
+error PERM   -4   permission denied, or read-only
+error BADP   -5   bad process: no such process or child
+error NOSYS  -6   no such syscall
+error INVAL  -7   invalid argument
+error NOMEM  -8   out of memory
+error ISDIR  -9   is a directory
+error EXEC   -10  not a loadable program
+error LIMIT  -11  too many (open files, processes, ...)
+error BIG    -12  argument, name or result too large
+error IO     -13  I/O error
+
+const INIT_PID       1    # the first process
+const FD_STDIN       0
+const FD_STDOUT      1
+const FD_STDERR      2
+const CLOCK_UPTIME   0    # time(): ns since boot
+const WAIT_NOHANG    1    # wait() flag: return 0 instead of blocking
+const KIND_FILE      0    # stat() kinds
+const KIND_DIR       1
+const KIND_DEV       2
+const FAULT_ILL      1    # wait() status: >= 0 is the exit code, < 0 is -FAULT_*
+const FAULT_MATH     2
+const FAULT_MEM      3
+const SPAWN_MAX_ARGS     16    # spawn(): at most this many argv entries
+const SPAWN_MAX_ARG_BYTES 4096 # spawn(): total bytes of the argv strings
+
+c-begin
+typedef struct {
+    u32 kind;        // KIND_*
+    u32 reserved;
+    u64 size;
+} KStat;
+c-end

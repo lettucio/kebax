@@ -16,6 +16,7 @@ NUKLEO   := $(CURDIR)/nukleo
 KAPA     := $(CURDIR)/kapa
 KOMIENZO := $(CURDIR)/komienzo
 KONCHA   := $(CURDIR)/koncha
+UTILS    := $(CURDIR)/utils
 
 BUILD_DIR  := build
 ISO_DIR    := $(BUILD_DIR)/iso
@@ -71,9 +72,9 @@ CHECK_ABI := $(CURDIR)/scripts/check-abi.sh
 
 .DEFAULT_GOAL := all
 
-.PHONY: all iso run run-uefi debug release verifyrelease cleanreleases \
+.PHONY: all abi iso test run run-uefi debug release verifyrelease cleanreleases \
         submodules check-submodules \
-        kernel kapa komienzo koncha check-abi clean distclean
+        kernel kapa komienzo koncha utils check-abi clean distclean
 
 # ===== SUBMODULES =====
 
@@ -101,14 +102,40 @@ komienzo: kapa | check-submodules
 koncha: kapa | check-submodules
 	$(MAKE) -C $(KONCHA) KAPA=$(KAPA)
 
-check-abi: | check-submodules
+utils: kapa | check-submodules
+	$(MAKE) -C $(UTILS) KAPA=$(KAPA)
+
+define GEN_ABI
+	./scripts/gen-abi.sh $(1) > $(2).tmp || { rm -f $(2).tmp; exit 1; }
+	@cmp -s $(2).tmp $(2) || mv $(2).tmp $(2)
+	@rm -f $(2).tmp
+endef
+
+abi:
+	$(call GEN_ABI,kernel,nukleo/src/lib/abi.h)
+	$(call GEN_ABI,user,kapa/include/kebax/abi.h)
+	$(call GEN_ABI,asm,kapa/include/kebax/abi.inc)
+
+check-abi: abi | check-submodules
 	$(CHECK_ABI)
 
 # ===== IMAGE =====
 
 iso: $(ISO)
 
-$(ISO): check-abi kernel komienzo koncha limine.conf | $(LIMINE_TOOL)
+INITRD_DIR := initrd
+$(BUILD_DIR)/initrd.tar: koncha komienzo utils $(shell find $(INITRD_DIR) -type f 2>/dev/null)
+	@mkdir -p $(BUILD_DIR) $(INITRD_DIR)/bin $(INITRD_DIR)/etc
+	cp koncha/build/koncha.elf $(INITRD_DIR)/bin/koncha
+	@for elf in $(UTILS)/build/*.elf; do \
+		[ -e "$$elf" ] || continue; \
+		cp "$$elf" "$(INITRD_DIR)/bin/$$(basename $$elf .elf)"; \
+	done
+	@printf 'welcome to kebax\n\ntry: help, echo hello world, cat /etc/motd\n' \
+		> $(INITRD_DIR)/etc/motd
+	tar --format=ustar -C $(INITRD_DIR) -cf $@ bin etc
+
+$(ISO): check-abi kernel komienzo koncha utils $(BUILD_DIR)/initrd.tar limine.conf | $(LIMINE_TOOL)
 	@test -f "$(INIT_ELF)"  || { echo "error: $(INIT_ELF) not found"; exit 1; }
 	@test -f "$(SHELL_ELF)" || { echo "error: $(SHELL_ELF) not found"; exit 1; }
 	rm -rf $(ISO_DIR)
@@ -116,6 +143,7 @@ $(ISO): check-abi kernel komienzo koncha limine.conf | $(LIMINE_TOOL)
 	cp $(KERNEL) $(ISO_DIR)/boot/kebax.elf
 	cp $(INIT_ELF) $(ISO_DIR)/boot/komienzo.elf
 	cp $(SHELL_ELF) $(ISO_DIR)/boot/koncha.elf
+	cp $(BUILD_DIR)/initrd.tar $(ISO_DIR)/boot/initrd.tar
 	cp limine.conf $(ISO_DIR)/boot/limine/
 	cp $(LIMINE_DIR)/limine-bios.sys $(LIMINE_DIR)/limine-bios-cd.bin \
 		$(LIMINE_DIR)/limine-uefi-cd.bin $(ISO_DIR)/boot/limine/
@@ -194,6 +222,7 @@ clean:
 	$(MAKE) -C $(KAPA) clean
 	$(MAKE) -C $(KOMIENZO) clean
 	$(MAKE) -C $(KONCHA) clean
+	$(MAKE) -C $(UTILS) clean
 	$(MAKE) -C $(NUKLEO) clean
 	rm -rf $(BUILD_DIR) $(CURDIR)/kebax*.iso
 
