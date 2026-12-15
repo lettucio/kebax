@@ -1,8 +1,15 @@
 build/
 limine/
+initrd/
+
 release-*/
 kebax*.iso
+
 compile_commands.json
 .cache/
+
 *.zip
-initrd/
+*.patch
+
+.todo
+IDEAS.md
