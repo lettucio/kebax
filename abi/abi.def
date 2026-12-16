@@ -15,8 +15,8 @@ syscall  write     2     # (fd, buf, count) -> bytes
 syscall  open      3     # (path, len, flags) -> fd
 syscall  close     4     # (fd)
 syscall  stat      5     # (fd, KStat*)
-reserved seek      6
-reserved dup       7
+syscall  seek      6     # (fd, offset, whence) -> new offset
+syscall  dup       7     # (fd, newfd) -> newfd; newfd -1 picks the lowest free one
 reserved pipe      8
 reserved ctl       9
 syscall  map       10    # (len) -> address of zeroed memory, rounded up to pages
@@ -29,8 +29,19 @@ syscall  yield     16    # ()
 syscall  sleep     17    # (ns)
 syscall  time      18    # (clock) -> ns
 syscall  tls       19    # (base) sets the thread pointer
-reserved mount     20
+syscall  mount     20    # (source, len, target, len, flags)
 reserved bind      21
+syscall  umount    22    # (target, len)
+syscall  readdir   23    # (fd, KDirent*, max) -> entries stored, 0 at the end
+syscall  mkdir     24    # (path, len)
+syscall  unlink    25    # (path, len) files only
+syscall  rmdir     26    # (path, len)
+syscall  rename    27    # (old, len, new, len)
+syscall  chdir     28    # (path, len)
+syscall  getcwd    29    # (buf, size) -> length
+syscall  truncate  30    # (fd, size)
+syscall  sync      31    # ()
+syscall  fsinfo    32    # (path, len, KFsInfo*)
 
 error INTR   -1   interrupted
 error SEGV   -2   bad pointer
@@ -45,26 +56,72 @@ error EXEC   -10  not a loadable program
 error LIMIT  -11  too many (open files, processes, ...)
 error BIG    -12  argument, name or result too large
 error IO     -13  I/O error
+error NOENT  -14  no such file or directory
+error EXIST  -15  already exists
+error NOTDIR -16  not a directory
+error NOTEMPTY -17 directory not empty
+error BUSY   -18  busy (mounted, or in use)
+error NOSPC  -19  no space left on device
+error XDEV   -20  cannot move between filesystems
 
 const INIT_PID       1    # the first process
 const FD_STDIN       0
 const FD_STDOUT      1
 const FD_STDERR      2
 const CLOCK_UPTIME   0    # time(): ns since boot
+const CLOCK_REALTIME 1    # time(): ns since 1970-01-01 00:00 UTC (from the RTC)
 const WAIT_NOHANG    1    # wait() flag: return 0 instead of blocking
 const KIND_FILE      0    # stat() kinds
 const KIND_DIR       1
 const KIND_DEV       2
+const KIND_BLOCK     3
 const FAULT_ILL      1    # wait() status: >= 0 is the exit code, < 0 is -FAULT_*
 const FAULT_MATH     2
 const FAULT_MEM      3
 const SPAWN_MAX_ARGS     16    # spawn(): at most this many argv entries
 const SPAWN_MAX_ARG_BYTES 4096 # spawn(): total bytes of the argv strings
 
+const OPEN_WRITE     1    # open() flags; reading is always allowed
+const OPEN_CREATE    2    # create the file when missing
+const OPEN_TRUNC     4    # cut an existing file down to 0 bytes (needs OPEN_WRITE)
+const OPEN_APPEND    8    # every write goes to the end of the file
+const OPEN_EXCL      16   # with OPEN_CREATE: fail if it exists
+const OPEN_DIRECTORY 32   # fail unless it is a directory
+
+const SEEK_SET       0
+const SEEK_CUR       1
+const SEEK_END       2
+
+const MOUNT_RDONLY   1    # mount() flag
+const PATH_MAX       255  # longest path a syscall takes, in bytes
+const DIRENT_NAME_MAX 255 # longest name in a directory entry
+
 c-begin
 typedef struct {
     u32 kind;        // KIND_*
+    u32 mode;        // permission bits (stored, not enforced yet)
+    u64 size;        // bytes; for a block device, its capacity
+    u64 ino;
+    u64 mtime;       // seconds since 1970, 0 if the filesystem has none
+    u32 nlink;
     u32 reserved;
-    u64 size;
 } KStat;
+
+typedef struct {
+    u64 ino;
+    u32 kind;        // KIND_*
+    u32 name_len;
+    char name[DIRENT_NAME_MAX + 1];
+} KDirent;
+
+typedef struct {
+    u64 block_size;
+    u64 blocks;
+    u64 blocks_free;
+    u64 files;
+    u64 files_free;
+    u32 flags;       // MOUNT_*
+    u32 reserved;
+    char type[16];   // "ext2", "fat32", "memfs", ...
+} KFsInfo;
 c-end

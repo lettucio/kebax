@@ -30,6 +30,18 @@ the user header and the NASM include from it; `make check-abi` fails if they
 are stale or if anything spells out a raw syscall number. see
 [`nukleo/docs/syscalls.md`](nukleo/docs/syscalls.md) for the full ABI.
 
+## disks and filesystems
+
+nukleo has IDE, AHCI and USB mass storage drivers, MBR/GPT partitions, ext2 and
+FAT32 (both read/write). try it:
+
+```sh
+make disk                        # a 64 MiB ext2 image in build/disk.img
+make run DISK=build/disk.img     # shows up as /dev/hd0 and is mounted on /mnt
+```
+
+see [`nukleo/docs/storage.md`](nukleo/docs/storage.md).
+
 ## submodules
 
 the components are git submodules pinned to a commit each:

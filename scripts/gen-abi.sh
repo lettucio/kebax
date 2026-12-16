@@ -45,8 +45,8 @@ function claim(kind, name, num) {
 }
 BEGIN {
     print "// GENERATED from abi/abi.def by scripts/gen-abi.sh, do not edit"
-    print "#ifndef KEBAX_ABI_H"
-    print "#define KEBAX_ABI_H"
+    print "#ifndef _KEBAX_ABI_H"
+    print "#define _KEBAX_ABI_H"
     print ""
     print "#include \"" types "\""
     print ""

@@ -61,7 +61,19 @@ include Makefile.$(PLATFORM)
 QEMU      ?= qemu-system-x86_64
 SERIAL    ?= stdio
 GDB_PORT  ?= 10601
-QEMUFLAGS ?= -m 256M -serial $(SERIAL) -no-reboot -no-shutdown
+QEMUFLAGS ?= -m 256M -serial $(SERIAL) -no-reboot -no-shutdown -boot order=d
+
+# DISK=path/to/image attaches a raw disk image as the first IDE drive (hd0)
+DISK      ?=
+
+# CMDLINE=serial makes the kernel mirror the console to COM1 and read it as a keyboard
+CMDLINE   ?=
+comma     := ,
+DISKFLAGS := $(if $(DISK),-drive file=$(DISK)$(comma)format=raw$(comma)if=ide$(comma)index=1,)
+
+# `make disk` makes a 64 MiB ext2 image (see disk.img) as a scratch drive
+DISK_IMG  ?= $(BUILD_DIR)/disk.img
+
 
 # ===== RELEASE =====
 
@@ -72,7 +84,7 @@ CHECK_ABI := $(CURDIR)/scripts/check-abi.sh
 
 .DEFAULT_GOAL := all
 
-.PHONY: all abi iso test run run-uefi debug release verifyrelease cleanreleases \
+.PHONY: all abi iso run run-uefi debug release verifyrelease cleanreleases \
         submodules check-submodules \
         kernel kapa komienzo koncha utils check-abi clean distclean
 
@@ -91,19 +103,19 @@ check-submodules:
 all: release
 
 kernel: | check-submodules
-	$(MAKE) -C $(NUKLEO)
+	$(MAKE) -C $(NUKLEO) PLATFORM=$(PLATFORM)
 
 kapa: | check-submodules
-	$(MAKE) -C $(KAPA)
+	$(MAKE) -C $(KAPA) PLATFORM=$(PLATFORM)
 
 komienzo: kapa | check-submodules
-	$(MAKE) -C $(KOMIENZO) KAPA=$(KAPA)
+	$(MAKE) -C $(KOMIENZO) KAPA=$(KAPA) PLATFORM=$(PLATFORM)
 
 koncha: kapa | check-submodules
-	$(MAKE) -C $(KONCHA) KAPA=$(KAPA)
+	$(MAKE) -C $(KONCHA) KAPA=$(KAPA) PLATFORM=$(PLATFORM)
 
 utils: kapa | check-submodules
-	$(MAKE) -C $(UTILS) KAPA=$(KAPA)
+	$(MAKE) -C $(UTILS) KAPA=$(KAPA) PLATFORM=$(PLATFORM)
 
 define GEN_ABI
 	./scripts/gen-abi.sh $(1) > $(2).tmp || { rm -f $(2).tmp; exit 1; }
@@ -121,18 +133,30 @@ check-abi: abi | check-submodules
 
 # ===== IMAGE =====
 
+.PHONY: disk
+disk:
+	@mkdir -p $(BUILD_DIR)
+	rm -f $(DISK_IMG)
+	truncate -s 64M $(DISK_IMG)
+	mkfs.ext2 -q -F -b 1024 -L kebax-data $(DISK_IMG)
+	@echo "made $(DISK_IMG): run with  make run DISK=$(DISK_IMG)"
+
+
 iso: $(ISO)
 
 INITRD_DIR := initrd
 $(BUILD_DIR)/initrd.tar: koncha komienzo utils $(shell find $(INITRD_DIR) -type f 2>/dev/null)
 	@mkdir -p $(BUILD_DIR) $(INITRD_DIR)/bin $(INITRD_DIR)/etc
+	@rm -f $(INITRD_DIR)/bin/*
 	cp koncha/build/koncha.elf $(INITRD_DIR)/bin/koncha
 	@for elf in $(UTILS)/build/*.elf; do \
 		[ -e "$$elf" ] || continue; \
 		cp "$$elf" "$(INITRD_DIR)/bin/$$(basename $$elf .elf)"; \
 	done
-	@printf 'welcome to kebax\n\ntry: help, echo hello world, cat /etc/motd\n' \
+	@printf 'welcome to kebax!! :D\n\nsee available commands with `help`\n' \
 		> $(INITRD_DIR)/etc/motd
+	@printf '# <source> <target> [ro]\n# komienzo mounts these at boot; a missing disk is skipped\n/dev/hd0 /mnt\n' \
+		> $(INITRD_DIR)/etc/fstab
 	tar --format=ustar -C $(INITRD_DIR) -cf $@ bin etc
 
 $(ISO): check-abi kernel komienzo koncha utils $(BUILD_DIR)/initrd.tar limine.conf | $(LIMINE_TOOL)
@@ -145,6 +169,7 @@ $(ISO): check-abi kernel komienzo koncha utils $(BUILD_DIR)/initrd.tar limine.co
 	cp $(SHELL_ELF) $(ISO_DIR)/boot/koncha.elf
 	cp $(BUILD_DIR)/initrd.tar $(ISO_DIR)/boot/initrd.tar
 	cp limine.conf $(ISO_DIR)/boot/limine/
+	@if [ -n "$(CMDLINE)" ]; then printf '    cmdline: %s\n' '$(CMDLINE)' >> $(ISO_DIR)/boot/limine/limine.conf; fi
 	cp $(LIMINE_DIR)/limine-bios.sys $(LIMINE_DIR)/limine-bios-cd.bin \
 		$(LIMINE_DIR)/limine-uefi-cd.bin $(ISO_DIR)/boot/limine/
 	cp $(LIMINE_DIR)/BOOTX64.EFI $(ISO_DIR)/EFI/BOOT/
@@ -164,11 +189,11 @@ $(LIMINE_TOOL):
 # ===== RUN =====
 
 run: $(ISO)
-	$(QEMU) $(QEMUFLAGS) -cdrom $(ISO)
+	$(QEMU) $(QEMUFLAGS) $(DISKFLAGS) -cdrom $(ISO)
 
 run-uefi: $(ISO)
 	@test -f "$(OVMF)" || { echo "UEFI firmware not found at '$(OVMF)'. Set OVMF=path/to/OVMF_CODE.fd"; exit 1; }
-	$(QEMU) $(QEMUFLAGS) -cdrom $(ISO) -drive if=pflash,format=raw,readonly=on,file="$(OVMF)"
+	$(QEMU) $(QEMUFLAGS) $(DISKFLAGS) -cdrom $(ISO) -drive if=pflash,format=raw,readonly=on,file="$(OVMF)"
 
 # wait for GDB on :$(GDB_PORT)
 debug: $(ISO)
@@ -219,11 +244,11 @@ cleanreleases:
 # ===== CLEAN =====
 
 clean:
-	$(MAKE) -C $(KAPA) clean
+	$(MAKE) -C $(KAPA) PLATFORM=$(PLATFORM) clean
 	$(MAKE) -C $(KOMIENZO) clean
 	$(MAKE) -C $(KONCHA) clean
 	$(MAKE) -C $(UTILS) clean
-	$(MAKE) -C $(NUKLEO) clean
+	$(MAKE) -C $(NUKLEO) PLATFORM=$(PLATFORM) clean
 	rm -rf $(BUILD_DIR) $(CURDIR)/kebax*.iso
 
 distclean: clean
