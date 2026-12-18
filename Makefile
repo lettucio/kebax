@@ -240,6 +240,7 @@ verifyrelease:
 
 cleanreleases:
 	rm -rf release-*/
+	rm kebax-*.iso
 
 # ===== CLEAN =====
 

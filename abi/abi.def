@@ -1,8 +1,5 @@
 # kebax ABI: the ONE place syscall numbers, errors and shared constants live.
 #
-# to change anything: edit this file, run `make abi`, rebuild. nothing else in
-# the tree may spell out a number: code uses SYS_*, ERR_*, FD_*, ... only.
-#
 #   syscall  <name> <number>            -> SYS_<NAME>
 #   reserved <name> <number>            -> nothing yet, keeps the number free
 #   error    <NAME> <negative number> <text...>   -> ERR_<NAME>
@@ -17,7 +14,7 @@ syscall  close     4     # (fd)
 syscall  stat      5     # (fd, KStat*)
 syscall  seek      6     # (fd, offset, whence) -> new offset
 syscall  dup       7     # (fd, newfd) -> newfd; newfd -1 picks the lowest free one
-reserved pipe      8
+syscall  pipe      8     # (fds[2]) -> 0; fds[0]=read, fds[1]=write
 reserved ctl       9
 syscall  map       10    # (len) -> address of zeroed memory, rounded up to pages
 reserved unmap     11
@@ -63,6 +60,7 @@ error NOTEMPTY -17 directory not empty
 error BUSY   -18  busy (mounted, or in use)
 error NOSPC  -19  no space left on device
 error XDEV   -20  cannot move between filesystems
+error PIPE   -21  broken pipe
 
 const INIT_PID       1    # the first process
 const FD_STDIN       0
@@ -75,6 +73,7 @@ const KIND_FILE      0    # stat() kinds
 const KIND_DIR       1
 const KIND_DEV       2
 const KIND_BLOCK     3
+const KIND_PIPE      4
 const FAULT_ILL      1    # wait() status: >= 0 is the exit code, < 0 is -FAULT_*
 const FAULT_MATH     2
 const FAULT_MEM      3
