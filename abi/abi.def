@@ -40,6 +40,7 @@ syscall  truncate  30    # (fd, size)
 syscall  sync      31    # ()
 syscall  fsinfo    32    # (path, len, KFsInfo*)
 syscall  intr      33    # (pid, op) -> 0; a blocked syscall in pid returns ERR_INTR
+syscall  power     34    # (op) -> only returns on error; pid 1 only
 
 error INTR   -1   interrupted
 error SEGV   -2   bad pointer
@@ -88,6 +89,9 @@ const OPEN_TRUNC     4    # cut an existing file down to 0 bytes (needs OPEN_WRI
 const OPEN_APPEND    8    # every write goes to the end of the file
 const OPEN_EXCL      16   # with OPEN_CREATE: fail if it exists
 const OPEN_DIRECTORY 32   # fail unless it is a directory
+
+const POWER_OFF      0    # power(): sync, then switch the machine off
+const POWER_REBOOT   1    # power(): sync, then reset the machine
 
 const SEEK_SET       0
 const SEEK_CUR       1

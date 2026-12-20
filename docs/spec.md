@@ -19,6 +19,18 @@ limine loads the kernel and an initrd tarball. the kernel mounts pseudo
 filesystems, exposes boot modules through the vfs, starts pid 1 (`kinit`), and
 kinit loads `/svc/<name>` declarations and starts services with `boot=yes`.
 
+## shutdown
+
+`off` and `rbt` write `off` or `reboot` to `/run/svc/ctl`. komienzo then:
+
+1. stops restarting services
+2. asks every process to end (`/proc/<pid>/ctl`), waiting up to 3 seconds
+3. unmounts every block device, the last mount first
+4. calls `sync`, then `power` (only pid 1 may)
+
+unmounting is what marks an ext2 disk as clean again. killing the emulator
+leaves it dirty.
+
 ## rules
 
 see [DESIGN.md](../DESIGN.md).

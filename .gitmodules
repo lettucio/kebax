@@ -1,22 +1,23 @@
 [submodule "nukleo"]
 	path = nukleo
-	url = ../nukleo.git
+	url = https://git.retucio.me/kebax/nukleo.git
 	branch = master
 
 [submodule "kapa"]
 	path = kapa
-	url = ../kapa.git
+	url = https://git.retucio.me/kebax/kapa.git
 	branch = master
 
 [submodule "komienzo"]
 	path = komienzo
-	url = ../komienzo.git
+	url = https://git.retucio.me/kebax/komienzo.git
 	branch = master
 
 [submodule "koncha"]
 	path = koncha
-	url = ../koncha.git
+	url = https://git.retucio.me/kebax/koncha.git
 	branch = master
+
 [submodule "utils"]
 	path = utils
 	url = https://git.retucio.me/kebax/utils.git

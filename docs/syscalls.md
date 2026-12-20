@@ -57,6 +57,7 @@ return `ERR_NOSYS`.
 | 31 | `sync` | `()` | `0` |
 | 32 | `fsinfo` | `(path, len, &KFsInfo)` | `0` |
 | 33 | `intr` | `(pid, op)` | `0` |
+| 34 | `power` | `(op)` | only returns on error |
 
 ## notes
 
@@ -68,6 +69,9 @@ return `ERR_NOSYS`.
 - `intr`: `INTR_SEND` makes a blocked syscall in `pid` return `ERR_INTR` without killing it;
   `INTR_ARM` sets the ctrl+esc targets (`pid 0` clears them). koncha arms its current child,
   including every pipeline stage
+- `power`: `POWER_OFF` or `POWER_REBOOT`. syncs every filesystem, then switches the machine off (acpi s5,
+  with the qemu, bochs and virtualbox ports as fallback) or resets it (acpi reset register, the keyboard
+  controller, then a triple fault). only pid 1 may call it, anyone else gets `ERR_PERM`
 - an empty write to `/io/fb/present` presents the whole framebuffer
 - fds 0-2 are stdio, backed by `/io/console`; devices live under `/dev`, streams under `/data`, kernel
   info under `/info`, virtual i/o under `/io`

@@ -65,7 +65,7 @@ include Makefile.$(PLATFORM)
 QEMU      ?= qemu-system-x86_64
 SERIAL    ?= stdio
 GDB_PORT  ?= 10601
-QEMUFLAGS ?= -m 256M -serial $(SERIAL) -no-reboot -no-shutdown -boot order=d
+QEMUFLAGS ?= -m 256M -serial $(SERIAL) -boot order=d
 
 # DISK=path/to/image attaches a raw disk image as the first IDE drive (hd0)
 DISK      ?=

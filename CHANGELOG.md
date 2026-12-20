@@ -2,6 +2,24 @@
 
 > brief history of the metarepo.
 
+## a3.4 [21/XII/2026] (retucio)
+
+### nukleo
+
+- `power` syscall (pid 1 only): sync, then poweroff (acpi s5, emulator ports) or reboot (acpi reset, 8042)
+
+### komienzo
+
+- clean shutdown: ends processes, unmounts disks, syncs, then powers off or reboots
+
+### utils
+
+- new utils: `off` and `rbt` (poweroff and reboot, through init)
+
+### kapa
+
+- shutdown syscall wrapper
+
 ## a3.3 [20/XII/2026] (retucio)
 
 ### nukleo
@@ -42,6 +60,7 @@
 
 ### metarepo
 
+- `make run` no longer passes `-no-shutdown` to qemu, so `off` closes the window
 - moved nukleo `docs/` to the metarepo
 - moved `CHANGELOG.md` to the metarepo
 - `DESIGN.md`
