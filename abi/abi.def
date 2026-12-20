@@ -39,6 +39,7 @@ syscall  getcwd    29    # (buf, size) -> length
 syscall  truncate  30    # (fd, size)
 syscall  sync      31    # ()
 syscall  fsinfo    32    # (path, len, KFsInfo*)
+syscall  intr      33    # (pid, op) -> 0; a blocked syscall in pid returns ERR_INTR
 
 error INTR   -1   interrupted
 error SEGV   -2   bad pointer
@@ -75,8 +76,9 @@ const KIND_DEV       2
 const KIND_BLOCK     3
 const KIND_PIPE      4
 const FAULT_ILL      1    # wait() status: >= 0 is the exit code, < 0 is -FAULT_*
-const FAULT_MATH     2
+const FAULT_MTH      2
 const FAULT_MEM      3
+const FAULT_END      4    # killed by ctl request
 const SPAWN_MAX_ARGS     16    # spawn(): at most this many argv entries
 const SPAWN_MAX_ARG_BYTES 4096 # spawn(): total bytes of the argv strings
 
@@ -96,6 +98,11 @@ const PATH_MAX       255  # longest path a syscall takes, in bytes
 const DIRENT_NAME_MAX 255 # longest name in a directory entry
 
 c-begin
+#define CTL_END "end"
+
+#define INTR_SEND 0      // interrupt pid now
+#define INTR_ARM  1      // arm pid for ctrl+esc; pid 0 clears the targets
+
 typedef struct {
     u32 kind;        // KIND_*
     u32 mode;        // permission bits (stored, not enforced yet)
@@ -123,4 +130,28 @@ typedef struct {
     u32 reserved;
     char type[16];   // "ext2", "fat32", "memfs", ...
 } KFsInfo;
+
+typedef struct {
+    u64 time;
+    u32 key;
+    u8 pressed;
+    u8 modifiers;
+    u8 extended;
+    u8 reserved;
+} KKeyEvent;
+
+typedef struct {
+    u64 time;
+    i32 dx;
+    i32 dy;
+    u8 buttons;
+    u8 reserved[3];
+} KMouseEvent;
+
+typedef struct {
+    u32 x;
+    u32 y;
+    u32 width;
+    u32 height;
+} KRect;
 c-end

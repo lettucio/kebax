@@ -1,12 +1,14 @@
 # ===============================================================
-# KEBAX
+# kebax
 # integration repo / metarepo
 #
 # combines the independent components (git submodules) into one bootable image:
-#   nukleo/     kernel
-#   kapa/       userspace runtime
-#   komienzo/   init
-#   koncha/     shell
+#   nukleo/      kernel
+#   kapa/        userspace runtime
+#   komienzo/    init (kinit)
+#   koncha/      shell (ksh)
+#   kristalera/  gui (kwm)
+#   utils/       util binaries
 #
 # ===============================================================
 
@@ -17,6 +19,7 @@ KAPA     := $(CURDIR)/kapa
 KOMIENZO := $(CURDIR)/komienzo
 KONCHA   := $(CURDIR)/koncha
 UTILS    := $(CURDIR)/utils
+KRISTALERA := $(CURDIR)/kristalera
 
 BUILD_DIR  := build
 ISO_DIR    := $(BUILD_DIR)/iso
@@ -24,8 +27,9 @@ LIMINE_DIR := $(CURDIR)/limine
 
 # artifacts produced by the component repos
 KERNEL    := $(NUKLEO)/build/kebax.elf
-INIT_ELF  := $(KOMIENZO)/build/komienzo.elf
-SHELL_ELF := $(KONCHA)/build/koncha.elf
+INIT_ELF  := $(KOMIENZO)/build/kinit.elf
+SHELL_ELF := $(KONCHA)/build/ksh.elf
+GUI_ELF   := $(KRISTALERA)/build/kwm.elf
 
 # ===== VERSION =====
 
@@ -86,7 +90,7 @@ CHECK_ABI := $(CURDIR)/scripts/check-abi.sh
 
 .PHONY: all abi iso run run-uefi debug release verifyrelease cleanreleases \
         submodules check-submodules \
-        kernel kapa komienzo koncha utils check-abi clean distclean
+        kernel kapa komienzo koncha utils kristalera check-abi clean distclean
 
 # ===== SUBMODULES =====
 
@@ -117,6 +121,9 @@ koncha: kapa | check-submodules
 utils: kapa | check-submodules
 	$(MAKE) -C $(UTILS) KAPA=$(KAPA) PLATFORM=$(PLATFORM)
 
+kristalera: kapa | check-submodules
+	$(MAKE) -C $(KRISTALERA) KAPA=$(KAPA) PLATFORM=$(PLATFORM)
+
 define GEN_ABI
 	./scripts/gen-abi.sh $(1) > $(2).tmp || { rm -f $(2).tmp; exit 1; }
 	@cmp -s $(2).tmp $(2) || mv $(2).tmp $(2)
@@ -145,28 +152,29 @@ disk:
 iso: $(ISO)
 
 INITRD_DIR := initrd
-$(BUILD_DIR)/initrd.tar: koncha komienzo utils $(shell find $(INITRD_DIR) -type f 2>/dev/null)
-	@mkdir -p $(BUILD_DIR) $(INITRD_DIR)/bin $(INITRD_DIR)/etc
-	@rm -f $(INITRD_DIR)/bin/*
-	cp koncha/build/koncha.elf $(INITRD_DIR)/bin/koncha
+$(BUILD_DIR)/initrd.tar: koncha komienzo utils kristalera $(shell find $(INITRD_DIR) -type f 2>/dev/null)
+	@mkdir -p $(BUILD_DIR) $(INITRD_DIR)/bin/sys $(INITRD_DIR)/bin/usr $(INITRD_DIR)/etc $(INITRD_DIR)/svc $(INITRD_DIR)/sys
+	@find $(INITRD_DIR)/bin -type f -exec rm -f {} +
+	cp $(SHELL_ELF) $(INITRD_DIR)/bin/sys/ksh
+	cp $(GUI_ELF) $(INITRD_DIR)/bin/sys/kwm
 	@for elf in $(UTILS)/build/*.elf; do \
 		[ -e "$$elf" ] || continue; \
-		cp "$$elf" "$(INITRD_DIR)/bin/$$(basename $$elf .elf)"; \
+		cp "$$elf" "$(INITRD_DIR)/bin/sys/$$(basename $$elf .elf)"; \
 	done
 	@printf 'welcome to kebax!! :D\n\nsee available commands with `help`\n' \
 		> $(INITRD_DIR)/etc/motd
 	@printf '# <source> <target> [ro]\n# komienzo mounts these at boot; a missing disk is skipped\n/dev/hd0 /mnt\n' \
-		> $(INITRD_DIR)/etc/fstab
-	tar --format=ustar -C $(INITRD_DIR) -cf $@ bin etc
+		> $(INITRD_DIR)/sys/fstab
+	tar --format=ustar -C $(INITRD_DIR) -cf $@ bin etc svc sys
 
-$(ISO): check-abi kernel komienzo koncha utils $(BUILD_DIR)/initrd.tar limine.conf | $(LIMINE_TOOL)
+$(ISO): check-abi kernel komienzo koncha utils kristalera $(BUILD_DIR)/initrd.tar limine.conf | $(LIMINE_TOOL)
 	@test -f "$(INIT_ELF)"  || { echo "error: $(INIT_ELF) not found"; exit 1; }
 	@test -f "$(SHELL_ELF)" || { echo "error: $(SHELL_ELF) not found"; exit 1; }
 	rm -rf $(ISO_DIR)
 	mkdir -p $(ISO_DIR)/boot/limine $(ISO_DIR)/EFI/BOOT
 	cp $(KERNEL) $(ISO_DIR)/boot/kebax.elf
-	cp $(INIT_ELF) $(ISO_DIR)/boot/komienzo.elf
-	cp $(SHELL_ELF) $(ISO_DIR)/boot/koncha.elf
+	cp $(INIT_ELF) $(ISO_DIR)/boot/kinit.elf
+	cp $(SHELL_ELF) $(ISO_DIR)/boot/ksh.elf
 	cp $(BUILD_DIR)/initrd.tar $(ISO_DIR)/boot/initrd.tar
 	cp limine.conf $(ISO_DIR)/boot/limine/
 	@if [ -n "$(CMDLINE)" ]; then printf '    cmdline: %s\n' '$(CMDLINE)' >> $(ISO_DIR)/boot/limine/limine.conf; fi
@@ -240,7 +248,7 @@ verifyrelease:
 
 cleanreleases:
 	rm -rf release-*/
-	rm kebax-*.iso
+	rm -f kebax-*.iso
 
 # ===== CLEAN =====
 
@@ -249,6 +257,7 @@ clean:
 	$(MAKE) -C $(KOMIENZO) clean
 	$(MAKE) -C $(KONCHA) clean
 	$(MAKE) -C $(UTILS) clean
+	$(MAKE) -C $(KRISTALERA) clean
 	$(MAKE) -C $(NUKLEO) PLATFORM=$(PLATFORM) clean
 	rm -rf $(BUILD_DIR) $(CURDIR)/kebax*.iso
 

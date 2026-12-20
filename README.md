@@ -2,56 +2,55 @@
 
 > full bootable image
 
-integration repo (metarepo) for KEBAX: it builds the kernel and the
-userspace, packages everything into a bootable ISO, and runs it.
+integration repo (metarepo). it builds the kernel and userspace, packages them
+into a bootable iso, and runs it.
 
-see [releases](https://git.retucio.me/kebax/kebax/releases/) for, well, releases
+see [releases](https://git.retucio.me/kebax/kebax/releases/) for, well, releases.
 
 ```sh
-make               # build everything + produce the release folder
-make submodules    # fetch the component submodules (after a plain clone)
-make iso           # build everything + produce ./kebax-<version>.iso
-make run           # build + boot on QEMU (BIOS)
-make run-uefi      # build + boot on QEMU (UEFI)
-make debug         # boot paused, waiting for GDB on port 10601
-make abi           # regenerate the ABI headers from abi/abi.def
-make check-abi     # verify the generated headers are fresh and no raw numbers are used
-make clean         # remove component build dirs and the local ISO
-make distclean     # also remove the downloaded Limine
-make cleanreleases # remove release-<version> folders
-make verifyrelease # verify the checksum + signature of a release folder
+make release       # build release folder with checksums
+make submodules    # fetch component submodules after a plain clone
+make iso           # build ./kebax-<version>.iso
+make run           # build and boot in qemu (bios)
+make run-uefi      # build and boot in qemu (uefi)
+make debug         # boot paused, waiting for gdb on port 10601
+make abi           # regenerate abi headers from abi/abi.def
+make check-abi     # fail on stale headers or raw syscall numbers
+make clean         # remove component build dirs and the local iso
+make distclean     # also remove downloaded limine
+make cleanreleases # remove release folders and root isos
+make verifyrelease # verify a release folder's checksum and signature
 ```
 
-## the ABI
+## the abi
 
 `abi/abi.def` is the single source of truth for syscall numbers, error codes,
-shared constants and shared structs. `make abi` generates the kernel header,
-the user header and the NASM include from it; `make check-abi` fails if they
-are stale or if anything spells out a raw syscall number. see
-[`nukleo/docs/syscalls.md`](nukleo/docs/syscalls.md) for the full ABI.
+constants and shared structs. `make abi` generates the kernel header, user
+header and nasm include. see [`docs/syscalls.md`](docs/syscalls.md).
 
 ## disks and filesystems
 
 nukleo has IDE, AHCI and USB mass storage drivers, MBR/GPT partitions, ext2 and
-FAT32 (both read/write). try it:
+FAT32 (read/write).
 
 ```sh
-make disk                        # a 64 MiB ext2 image in build/disk.img
-make run DISK=build/disk.img     # shows up as /dev/hd0 and is mounted on /mnt
+make disk                        # a 64 mib ext2 image in build/disk.img
+make run DISK=build/disk.img     # /dev/hd0, mounted on /mnt
 ```
 
-see [`nukleo/docs/storage.md`](nukleo/docs/storage.md).
+see [`docs/filesystem.md`](docs/filesystem.md).
 
 ## submodules
 
 the components are git submodules pinned to a commit each:
 
 ```
-nukleo/      kernel
-kapa/        userspace runtime
-komienzo/    init
-koncha/      shell
-utils/       binaries
+nukleo/      kernel (kebax.elf)
+kapa/        userspace runtime (libkapa.a)
+komienzo/    init / service supervisor (kinit.elf)
+koncha/      shell (ksh.elf)
+kristalera/  gui, wip (kwm.elf)
+utils/       single-purpose programs (/bin/sys/...)
 ```
 
 clone with them:
@@ -66,6 +65,21 @@ already cloned without them? you're a dumbass. initialize:
 git submodule update --init --recursive   # or: make submodules
 ```
 
-each component is built by its own Makefile; `make` here only orchestrates
-them and owns everything that belongs to the whole image (ISO, run targets,
-Limine, releases).
+each component has its own makefile. `make` here only orchestrates them and
+owns the iso, run targets, limine and releases.
+
+## documentation
+
+- [BUILDING.md](BUILDING.md): toolchains and build targets
+- [docs/spec.md](docs/spec.md): how the components fit together
+- [docs/filesystem.md](docs/filesystem.md), [docs/syscalls.md](docs/syscalls.md)
+- [CHANGELOG.md](CHANGELOG.md): brief release notes
+- [DESIGN.md](DESIGN.md): read before contributing
+
+## contributions
+
+prs are welcome. read [the design choices](DESIGN.md) first.
+
+## license
+
+all kebax components have the mit license. see their repos.

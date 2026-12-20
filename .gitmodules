@@ -20,3 +20,8 @@
 [submodule "utils"]
 	path = utils
 	url = https://git.retucio.me/kebax/utils.git
+
+[submodule "kristalera"]
+	path = kristalera
+	url = https://git.retucio.me/kebax/kristalera.git
+	branch = master

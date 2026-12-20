@@ -78,14 +78,14 @@ $1 == "const"    {
 { fail("unknown line: " $0) }
 END {
     if (bad) exit 1
-    print "/* syscall numbers */"
+    print "// syscall numbers"
     for (i = 1; i <= ns; i++) print sys[i]
-    print "#define SYS_MAX        " top "    /* highest number in use, reserved ones included */"
+    print "#define SYS_MAX        " top "    // highest number in use, reserved ones included"
     print ""
-    print "/* errors: a syscall returns one of these (all negative) on failure */"
+    print "// errors: a syscall returns one of these (all negative) on failure"
     for (i = 1; i <= ne; i++) print errs[i]
     print ""
-    print "/* constants */"
+    print "// constants"
     for (i = 1; i <= nc; i++) print consts[i]
     print ""
     printf "%s\n", cbody
