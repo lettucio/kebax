@@ -18,6 +18,9 @@
 limine loads the kernel and an initrd tarball. the kernel mounts pseudo
 filesystems, exposes boot modules through the vfs, starts pid 1 (`kinit`), and
 kinit loads `/svc/<name>` declarations and starts services with `boot=yes`.
+services with a `/svc/<name>/session` file run in that named session, with a
+private home under `/usr/<name>`. `login <name>` starts a session shell from
+`/etc/session/<name>/{caps,exec}`.
 
 ## shutdown
 
@@ -40,6 +43,18 @@ see [DESIGN.md](../DESIGN.md).
     /svc/<name>/exec     command line to spawn
     /svc/<name>/boot     yes|no: start at boot
     /svc/<name>/restart  no|always|on-fail
+    /svc/<name>/caps     all|none|cap names (optional; missing means inherit)
+    /svc/<name>/session  session name (optional; missing means no session)
 
 state lives in `/run/svc/status`; commands go to `/run/svc/ctl` and replies to
-`/run/svc/ack`.
+`/run/svc/ack`. `login <name>` is also handled there.
+
+## sessions
+
+    /etc/session/<name>/caps   all|none|cap names for new sessions
+    /etc/session/<name>/exec   program started by `login` (default: /bin/sys/ksh)
+    /usr/<name>/               private home, with ~ shorthand
+
+shipped profiles are `sys` (the boot shell) and `demo`. session homes contain
+`Desktop`, `Pictures`, `Downloads`, `Documents`, `Videos`, `Music`, `Config`
+and `Projects`. see [security.md](security.md).

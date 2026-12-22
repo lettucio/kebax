@@ -19,7 +19,7 @@ reserved ctl       9
 syscall  map       10    # (len) -> address of zeroed memory, rounded up to pages
 reserved unmap     11
 reserved protect   12
-syscall  spawn     13    # (path, len, argv, argc) -> pid
+syscall  spawn     13    # (path, len, argv, argc, caps, session) -> pid; 0 inherits parent caps/session; pid 1 only may pick a session
 syscall  wait      14    # (pid, &status, flags) -> pid
 syscall  getpid    15    # temporary
 syscall  yield     16    # ()
@@ -41,6 +41,8 @@ syscall  sync      31    # ()
 syscall  fsinfo    32    # (path, len, KFsInfo*)
 syscall  intr      33    # (pid, op) -> 0; a blocked syscall in pid returns ERR_INTR
 syscall  power     34    # (op) -> only returns on error; pid 1 only
+syscall  caps      35    # (op, arg) -> caps; op 0=get, op 1=drop (keeps only bits in arg)
+syscall  session   36    # (op, name, len, caps) -> session id, name length or user id
 
 error INTR   -1   interrupted
 error SEGV   -2   bad pointer
@@ -82,6 +84,18 @@ const FAULT_MEM      3
 const FAULT_END      4    # killed by ctl request
 const SPAWN_MAX_ARGS     16    # spawn(): at most this many argv entries
 const SPAWN_MAX_ARG_BYTES 4096 # spawn(): total bytes of the argv strings
+const CAP_MOUNT      1    # mount/umount filesystems
+const CAP_DEV        2    # open raw devices (block devices and hardware I/O nodes)
+const CAP_PROC       4    # control or interrupt other processes
+const CAP_POWER      8    # power off or reboot
+const CAP_ALL        15   # all capability bits
+const CAPS_GET       0    # caps(): return the current mask
+const CAPS_DROP      1    # caps(arg): drop bits not in arg (monotonic)
+
+const SESSION_GET    0    # session(): current session id
+const SESSION_START  1    # session(name, len, caps): pid 1 only; create a session
+const SESSION_FIND   2    # session(name, len, 0): look a session up by name
+const EXEC_CMD_MAX   9216 # bytes kept of a process's executable path and quoted argv
 
 const OPEN_WRITE     1    # open() flags; reading is always allowed
 const OPEN_CREATE    2    # create the file when missing
@@ -106,6 +120,12 @@ c-begin
 
 #define INTR_SEND 0      // interrupt pid now
 #define INTR_ARM  1      // arm pid for ctrl+esc; pid 0 clears the targets
+
+#define CAPABILITY_LIST(X) \
+    X(CAP_MOUNT, "mount") \
+    X(CAP_DEV, "dev") \
+    X(CAP_PROC, "proc") \
+    X(CAP_POWER, "power")
 
 typedef struct {
     u32 kind;        // KIND_*

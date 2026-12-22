@@ -2,6 +2,11 @@
 
 > full bootable image
 
+> this repo is originally hosted on [my own Forgejo instance](https://git.retucio.me/kebax/kebax).
+> however, i also have a GitHub mirror under lettucio/kebax for public contributions (though apparently
+> no one gives enough fucks to contribute)
+
+
 integration repo (metarepo). it builds the kernel and userspace, packages them
 into a bootable iso, and runs it.
 
@@ -50,7 +55,7 @@ kapa/        userspace runtime (libkapa.a)
 komienzo/    init / service supervisor (kinit.elf)
 koncha/      shell (ksh.elf)
 kristalera/  gui, wip (kwm.elf)
-utils/       single-purpose programs (/bin/sys/...)
+utils/       single-purpose programs (/bin/usr/...)
 ```
 
 clone with them:
@@ -78,8 +83,8 @@ owns the iso, run targets, limine and releases.
 
 ## contributions
 
-prs are welcome. read [the design choices](DESIGN.md) first.
+PRs are welcome. read [the design choices](DESIGN.md) first.
 
 ## license
 
-all kebax components have the mit license. see their repos.
+all kebax components have the MIT license. see their repos.

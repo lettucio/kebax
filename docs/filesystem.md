@@ -4,12 +4,13 @@
 
 ## layout
 
-    /bin/sys/         system binaries (ksh, kwm and the utils)
+    /bin/sys/         system binaries
     /bin/usr/         user-installed binaries
+    /conf/            program configuration
     /data/            data streams: null, zero, rand
     /dev/             mountable devices (hd0, ...)
-    /etc/             misc files (motd)
-    /info/            live kernel stats (display, pci, uptime, ...)
+    /etc/             misc files (motd, session profiles)
+    /info/            live kernel stats (version, cpu, memory, display, pci, uptime, ...)
     /io/              virtual i/o files (console, kb, m, fb/, log)
     /mnt/             mounted filesystems
     /proc/            processes
@@ -17,10 +18,12 @@
     /svc/             service declarations
     /sys/             system files (fstab)
     /tmp/             temporary files
-    /usr/             user homes
+    /usr/<name>/      session homes (~ shorthand)
 
 everything useful is a file. the shell searches `/bin/sys`, `/bin/usr`
-and `/bin`.
+and `/bin`. a session home has `Desktop`, `Pictures`, `Downloads`,
+`Documents`, `Videos`, `Music`, `Config` (per-program settings) and
+`Projects`.
 
 ## disks
 

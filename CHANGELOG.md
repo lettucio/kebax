@@ -1,8 +1,49 @@
 # changelog
 
-> brief history of the metarepo.
+> brief history of changes.
 
-## a3.4 [21/XII/2026] (retucio)
+## a3.5 [22/XII/2026] (retucio)
+
+- first glance at capabilities! unlike Unix permissions, these work by having direct restrictions on
+things they can/can't do. for example, a process with CAP_PROC will be able to handle other processes
+- sessions too, with no auth for now, see [security.md](docs/security.md)
+
+### nukleo
+
+- new `SYS_CAPS` (nr 35) and `SYS_SESSION` (nr 36); `CAP_DEV` gates every raw device open, reads included
+- sessions: per-task session id, private `/usr/<name>` homes with `~` (absolute `cwd`)
+- `spawn` takes a session id (0 inherits; only pid 1 may switch); `/proc/<pid>/{exec,cmd,session,user}`
+- `/info/{specs,stats}` with `uptime`, `mem_free_bytes`, `mem_total_bytes`, `cpu`, `version`, `mounts`, ...
+- cpuid
+
+### koncha
+
+- new two-line prompt: session user and working directory, followed by a status-coloured prompt arrow
+- successful commands no longer print `exit code N`
+
+### utils
+
+- `wr -n <bytes>` limits the total number of bytes written, including its trailing newline
+- `calc`: does exactly what you think it does (int-only math until SSE).
+- `caps`: read or drop capabilities.
+- `info`: fastfetch-like utility to display system information.
+- `login`: switch session. no auth yet.
+- `prox`: list processes.
+- `restart`: murder and respawn a process.
+- `tail`: show last n lines of a file.
+- `inf` -> `iinfo` (inode info).
+
+### kapa
+
+- `kcaps()` and `ksession_*()` wrappers (`kspawn` takes a session id)
+
+### komienzo
+
+- services may declare caps in `/svc/<name>/caps` and a session in `/svc/<name>/session` (shipped services do)
+- session profiles in `/etc/session/<name>/{caps,exec}`; boot shell runs in `sys`
+- can only run as PID 1 now
+
+## a3.4 [20/XII/2026] (retucio)
 
 ### nukleo
 

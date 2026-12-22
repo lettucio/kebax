@@ -107,7 +107,7 @@ check-submodules:
 all: release
 
 kernel: | check-submodules
-	$(MAKE) -C $(NUKLEO) PLATFORM=$(PLATFORM)
+	$(MAKE) -C $(NUKLEO) PLATFORM=$(PLATFORM) VERSION=$(VERSION)
 
 kapa: | check-submodules
 	$(MAKE) -C $(KAPA) PLATFORM=$(PLATFORM)
@@ -153,19 +153,51 @@ iso: $(ISO)
 
 INITRD_DIR := initrd
 $(BUILD_DIR)/initrd.tar: koncha komienzo utils kristalera $(shell find $(INITRD_DIR) -type f 2>/dev/null)
-	@mkdir -p $(BUILD_DIR) $(INITRD_DIR)/bin/sys $(INITRD_DIR)/bin/usr $(INITRD_DIR)/etc $(INITRD_DIR)/svc $(INITRD_DIR)/sys
+	@mkdir -p $(BUILD_DIR) $(INITRD_DIR)/bin/sys $(INITRD_DIR)/bin/usr \
+		$(INITRD_DIR)/conf $(INITRD_DIR)/etc/session/demo \
+		$(INITRD_DIR)/etc/session/sys $(INITRD_DIR)/svc/koncha \
+		$(INITRD_DIR)/svc/kristalera $(INITRD_DIR)/sys
 	@find $(INITRD_DIR)/bin -type f -exec rm -f {} +
-	cp $(SHELL_ELF) $(INITRD_DIR)/bin/sys/ksh
-	cp $(GUI_ELF) $(INITRD_DIR)/bin/sys/kwm
+
+	# binaries
+	cp $(SHELL_ELF) $(INITRD_DIR)/bin/sys/ksh  # koncha (shell)
+	cp $(GUI_ELF) $(INITRD_DIR)/bin/sys/kwm    # kristalera ("WM")
 	@for elf in $(UTILS)/build/*.elf; do \
 		[ -e "$$elf" ] || continue; \
 		cp "$$elf" "$(INITRD_DIR)/bin/sys/$$(basename $$elf .elf)"; \
 	done
+
+	# motd (hello message)
 	@printf 'welcome to kebax!! :D\n\nsee available commands with `help`\n' \
 		> $(INITRD_DIR)/etc/motd
+
+	# fstab (mounting instructions)
 	@printf '# <source> <target> [ro]\n# komienzo mounts these at boot; a missing disk is skipped\n/dev/hd0 /mnt\n' \
 		> $(INITRD_DIR)/sys/fstab
-	tar --format=ustar -C $(INITRD_DIR) -cf $@ bin etc svc sys
+
+	# services: koncha
+	@printf '/bin/sys/ksh\n' > $(INITRD_DIR)/svc/koncha/exec
+	@printf 'yes\n' > $(INITRD_DIR)/svc/koncha/boot
+	@printf 'always\n' > $(INITRD_DIR)/svc/koncha/restart
+	@printf 'mount,dev,proc\n' > $(INITRD_DIR)/svc/koncha/caps
+	@printf 'sys\n' > $(INITRD_DIR)/svc/koncha/session
+
+	# services: kristalera
+	@printf '/bin/sys/kwm\n' > $(INITRD_DIR)/svc/kristalera/exec
+	@printf 'yes\n' > $(INITRD_DIR)/svc/kristalera/boot
+	@printf 'on-fail\n' > $(INITRD_DIR)/svc/kristalera/restart
+	@printf 'dev\n' > $(INITRD_DIR)/svc/kristalera/caps
+
+	# sessions: demo
+	@printf '/bin/sys/ksh\n' > $(INITRD_DIR)/etc/session/demo/exec
+	@printf 'mount,dev,proc\n' > $(INITRD_DIR)/etc/session/demo/caps
+
+	# sessions: sys
+	@printf '/bin/sys/ksh\n' > $(INITRD_DIR)/etc/session/sys/exec
+	@printf 'mount,dev,proc\n' > $(INITRD_DIR)/etc/session/sys/caps
+
+	# create initrd
+	tar --format=ustar -C $(INITRD_DIR) -cf $@ bin conf etc svc sys
 
 $(ISO): check-abi kernel komienzo koncha utils kristalera $(BUILD_DIR)/initrd.tar limine.conf | $(LIMINE_TOOL)
 	@test -f "$(INIT_ELF)"  || { echo "error: $(INIT_ELF) not found"; exit 1; }

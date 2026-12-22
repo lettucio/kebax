@@ -36,7 +36,7 @@ return `ERR_NOSYS`.
 | 10 | `map` | `(len)` | address |
 | 11 | `unmap` | reserved | `ERR_NOSYS` |
 | 12 | `protect` | reserved | `ERR_NOSYS` |
-| 13 | `spawn` | `(path, len, argv, argc)` | child pid |
+| 13 | `spawn` | `(path, len, argv, argc, caps, session)` | child pid |
 | 14 | `wait` | `(pid, &status, flags)` | pid / `0` |
 | 15 | `getpid` | `()` | pid |
 | 16 | `yield` | `()` | `0` |
@@ -58,11 +58,20 @@ return `ERR_NOSYS`.
 | 32 | `fsinfo` | `(path, len, &KFsInfo)` | `0` |
 | 33 | `intr` | `(pid, op)` | `0` |
 | 34 | `power` | `(op)` | only returns on error |
+| 35 | `caps` | `(op, arg)` | capability mask |
+| 36 | `session` | `(op, name, len, caps)` | session id |
 
 ## notes
 
 - paths are `(pointer, length)` with no embedded nul; relative paths use cwd
 - `open` flags: `OPEN_WRITE CREATE TRUNC APPEND EXCL DIRECTORY`
+- `open` of a raw device (block disk or `/io` hardware node) needs `CAP_DEV`, for reads too
+- `spawn` caps: `0` inherits, `(u64)-1` means none, otherwise the parent's bits are intersected;
+  `session` `0` inherits, another id is only accepted from pid 1 and capped by that session's profile
+- `caps`: `CAPS_GET` returns the mask, `CAPS_DROP` keeps only the bits in `arg`; see [security.md](security.md)
+- `session`: `SESSION_GET` returns the current id, `SESSION_FIND` looks one up by name,
+  `SESSION_START` creates one and its home (pid 1 only); see [security.md](security.md)
+- `/proc/<pid>/exec` (or `cmd`) is the spawn command; `session` and `user` are the ids
 - `wait`: status `>= 0` is an exit code, `< 0` is `-FAULT_*`
 - `WAIT_NOHANG` returns `0` when no child has exited
 - `/proc/<pid>/ctl` accepts `CTL_END` (`"end"`); `stop` and `cont` are reserved

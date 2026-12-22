@@ -57,14 +57,13 @@ use `PLATFORM=windows` with the matching makefiles on windows.
 
 `make iso` packages `initrd/` as a tarball:
 
-    bin/sys/    ksh, kwm and the utilities
-    bin/usr/    empty, for user-installed binaries
-    etc/        motd
+    bin/sys/    utils + kwm + ksh
+    bin/usr/    user-installed binaries
+    etc/        misc files (motd + sessions)
     svc/        service declarations
-    sys/        fstab
+    sys/        system files: fstab
 
-the same binaries are boot modules under `/bin`. the shell searches
-`/bin/sys`, `/bin/usr` and `/bin`.
+the shell searches `/bin/sys`, `/bin/usr` and `/bin`.
 
 ## cleaning
 
