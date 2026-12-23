@@ -179,7 +179,7 @@ $(BUILD_DIR)/initrd.tar: koncha komienzo utils kristalera $(shell find $(INITRD_
 	@printf '/bin/sys/ksh\n' > $(INITRD_DIR)/svc/koncha/exec
 	@printf 'yes\n' > $(INITRD_DIR)/svc/koncha/boot
 	@printf 'always\n' > $(INITRD_DIR)/svc/koncha/restart
-	@printf 'mount,dev,proc\n' > $(INITRD_DIR)/svc/koncha/caps
+	@printf 'mount,dev,proc,svc\n' > $(INITRD_DIR)/svc/koncha/caps
 	@printf 'sys\n' > $(INITRD_DIR)/svc/koncha/session
 
 	# services: kristalera
@@ -194,7 +194,7 @@ $(BUILD_DIR)/initrd.tar: koncha komienzo utils kristalera $(shell find $(INITRD_
 
 	# sessions: sys
 	@printf '/bin/sys/ksh\n' > $(INITRD_DIR)/etc/session/sys/exec
-	@printf 'mount,dev,proc\n' > $(INITRD_DIR)/etc/session/sys/caps
+	@printf 'mount,dev,proc,svc\n' > $(INITRD_DIR)/etc/session/sys/caps
 
 	# create initrd
 	tar --format=ustar -C $(INITRD_DIR) -cf $@ bin conf etc svc sys

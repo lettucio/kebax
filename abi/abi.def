@@ -43,6 +43,8 @@ syscall  intr      33    # (pid, op) -> 0; a blocked syscall in pid returns ERR_
 syscall  power     34    # (op) -> only returns on error; pid 1 only
 syscall  caps      35    # (op, arg) -> caps; op 0=get, op 1=drop (keeps only bits in arg)
 syscall  session   36    # (op, name, len, caps) -> session id, name length or user id
+syscall  openat    37    # (dirfd, path, len, flags) -> fd; path stays below dirfd
+syscall  spawnx    38    # (KSpawnArgs*) -> pid; the child gets only the listed fds
 
 error INTR   -1   interrupted
 error SEGV   -2   bad pointer
@@ -88,7 +90,8 @@ const CAP_MOUNT      1    # mount/umount filesystems
 const CAP_DEV        2    # open raw devices (block devices and hardware I/O nodes)
 const CAP_PROC       4    # control or interrupt other processes
 const CAP_POWER      8    # power off or reboot
-const CAP_ALL        15   # all capability bits
+const CAP_SVC        16   # command komienzo and change system files
+const CAP_ALL        31   # all capability bits
 const CAPS_GET       0    # caps(): return the current mask
 const CAPS_DROP      1    # caps(arg): drop bits not in arg (monotonic)
 
@@ -103,6 +106,8 @@ const OPEN_TRUNC     4    # cut an existing file down to 0 bytes (needs OPEN_WRI
 const OPEN_APPEND    8    # every write goes to the end of the file
 const OPEN_EXCL      16   # with OPEN_CREATE: fail if it exists
 const OPEN_DIRECTORY 32   # fail unless it is a directory
+const OPEN_TREE_WRITE 64  # with OPEN_DIRECTORY: openat() may write below this handle
+const SPAWNX_CONFINED 1   # spawnx flag: no cwd, and no syscalls that take global names
 
 const POWER_OFF      0    # power(): sync, then switch the machine off
 const POWER_REBOOT   1    # power(): sync, then reset the machine
@@ -125,7 +130,8 @@ c-begin
     X(CAP_MOUNT, "mount") \
     X(CAP_DEV, "dev") \
     X(CAP_PROC, "proc") \
-    X(CAP_POWER, "power")
+    X(CAP_POWER, "power") \
+    X(CAP_SVC, "svc")
 
 typedef struct {
     u32 kind;        // KIND_*
@@ -178,4 +184,20 @@ typedef struct {
     u32 width;
     u32 height;
 } KRect;
+
+typedef struct {
+    u32 parent_fd;
+    u32 child_fd;
+} KFdMap;
+
+typedef struct {
+    u64 path;        // char*
+    u64 path_len;
+    u64 argv;        // char**
+    u64 argc;
+    u64 fds;         // KFdMap*
+    u64 fd_count;
+    u64 caps;        // 0 inherits, -1 means none
+    u64 flags;       // SPAWNX_*
+} KSpawnArgs;
 c-end

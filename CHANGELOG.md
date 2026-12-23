@@ -2,6 +2,29 @@
 
 > brief history of changes.
 
+## a3.6 [23/XII/2026] (retucio)
+
+### nukleo
+
+- pipe, TTY, keyboard and mouse reads now sleep on wait queues instead of polling
+- vfs protection
+
+### koncha
+
+- `.kinfo` section handling by `help`
+
+### ABI
+
+- `SYS_SPAWNX` syscall
+- `SYS_OPENAT` syscall
+- `CAP_SVC` capability
+
+### utils
+
+- `tree`: recursively list a directory's contents
+- made every util have `.kinfo` section with a description, and `help` just lists them
+  along with their description
+
 ## a3.5 [22/XII/2026] (retucio)
 
 - first glance at capabilities! unlike Unix permissions, these work by having direct restrictions on

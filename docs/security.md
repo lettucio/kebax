@@ -25,8 +25,9 @@ from `abi/abi.def`:
 | `CAP_DEV`   | 2 | any open of a raw device (block disks and `/io` hardware nodes) |
 | `CAP_PROC`  | 4 | controlling or interrupting another process |
 | `CAP_POWER` | 8 | `power` (pid 1 only) |
+| `CAP_SVC`   | 16 | changing `/bin`, `/etc`, `/svc`, `/sys` and `/run` (so also commanding komienzo) |
 
-`CAP_ALL` = 15.
+`CAP_ALL` = 31.
 
 rules:
 - `mount` / `umount` require `CAP_MOUNT`
@@ -73,16 +74,6 @@ a session is a named authority bundle, not a unix account:
 
 ## what's missing
 
-- **`/run/svc/ctl` is not authenticated or protected.** Any process that can open it
-  can ask pid 1 to power off or reboot, start/stop/enable/disable services, or start a
-  named session. This bypasses the intended `CAP_POWER` boundary because pid 1 performs
-  the request on the caller's behalf. This is not fixed in this change; the control
-  protocol needs an authenticated caller/authorization design.
-- **Session profile files are writable by any process.** File modes are metadata only,
-  so a process can change `/etc/session/<name>/caps` to `all` before that session is
-  created, then request `login <name>` and obtain a shell with init's full capability
-  set. This is not fixed in this change; it depends on an enforced ownership/permission
-  model or a protected profile store.
 - no file permission enforcement and no uid/gid/chmod/chown
 - no object capabilities / handle-based authority; most of the global path namespace is still ambient
 - no authentication: `login` selects a profile, it does not verify a person
