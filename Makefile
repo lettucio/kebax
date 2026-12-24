@@ -152,6 +152,7 @@ disk:
 iso: $(ISO)
 
 INITRD_DIR := initrd
+UTIL_PROGS := $(shell $(MAKE) -s -C $(UTILS) PLATFORM=$(PLATFORM) list-progs)
 $(BUILD_DIR)/initrd.tar: koncha komienzo utils kristalera $(shell find $(INITRD_DIR) -type f 2>/dev/null)
 	@mkdir -p $(BUILD_DIR) $(INITRD_DIR)/bin/sys $(INITRD_DIR)/bin/usr \
 		$(INITRD_DIR)/conf $(INITRD_DIR)/etc/session/demo \
@@ -162,9 +163,8 @@ $(BUILD_DIR)/initrd.tar: koncha komienzo utils kristalera $(shell find $(INITRD_
 	# binaries
 	cp $(SHELL_ELF) $(INITRD_DIR)/bin/sys/ksh  # koncha (shell)
 	cp $(GUI_ELF) $(INITRD_DIR)/bin/sys/kwm    # kristalera ("WM")
-	@for elf in $(UTILS)/build/*.elf; do \
-		[ -e "$$elf" ] || continue; \
-		cp "$$elf" "$(INITRD_DIR)/bin/sys/$$(basename $$elf .elf)"; \
+	@for prog in $(UTIL_PROGS); do \
+		cp "$(UTILS)/build/$$prog.elf" "$(INITRD_DIR)/bin/sys/$$prog"; \
 	done
 
 	# motd (hello message)

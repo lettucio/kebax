@@ -55,7 +55,7 @@ kapa/        userspace runtime (libkapa.a)
 komienzo/    init / service supervisor (kinit.elf)
 koncha/      shell (ksh.elf)
 kristalera/  gui, wip (kwm.elf)
-utils/       single-purpose programs (/bin/usr/...)
+utils/       single-purpose programs (/bin/sys/...)
 ```
 
 clone with them:

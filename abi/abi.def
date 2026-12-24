@@ -45,6 +45,11 @@ syscall  caps      35    # (op, arg) -> caps; op 0=get, op 1=drop (keeps only bi
 syscall  session   36    # (op, name, len, caps) -> session id, name length or user id
 syscall  openat    37    # (dirfd, path, len, flags) -> fd; path stays below dirfd
 syscall  spawnx    38    # (KSpawnArgs*) -> pid; the child gets only the listed fds
+syscall  mkdirat    39    # (dirfd, path, len)
+syscall  unlinkat  40    # (dirfd, path, len)
+syscall  rmdirat   41    # (dirfd, path, len)
+syscall  renameat  42    # (olddirfd, old, len, newdirfd, new, len)
+syscall  fstatat   43    # (dirfd, path, len, KStat*)
 
 error INTR   -1   interrupted
 error SEGV   -2   bad pointer

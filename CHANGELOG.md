@@ -2,6 +2,39 @@
 
 > brief history of changes.
 
+## a3.7 [24/XII/2026] (retucio)
+
+### nukleo
+
+- `*at` syscalls: `mkdirat`, `unlinkat`, `rmdirat`, `renameat`, `fstatat`, reusing the
+  VFS permission checks of their global counterparts
+
+### ABI
+
+- `SYS_MKDIRAT`, `SYS_UNLINKAT`, `SYS_RMDIRAT`, `SYS_RENAMEAT`, `SYS_FSTATAT`
+
+### kapa
+
+- wrappers for the `*at` syscalls
+
+### komienzo
+
+- `/svc/<name>/confine`: start a service confined with `SPAWNX_CONFINED` and handed-down
+  directory handles
+
+### koncha
+
+- commands and pipeline stages get only stdio via `spawnx`
+
+### utils
+
+- `tree` walks with `kopenat` instead of `chdir`, and has a `.kinfo` description
+- renamed `iinfo` -> `inoinfo`, `info` -> `sysinfo`, `prox` -> `lsproc`
+
+### metarepo
+
+- synced docs
+
 ## a3.6 [23/XII/2026] (retucio)
 
 ### nukleo

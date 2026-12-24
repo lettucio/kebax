@@ -60,11 +60,30 @@ return `ERR_NOSYS`.
 | 34 | `power` | `(op)` | only returns on error |
 | 35 | `caps` | `(op, arg)` | capability mask |
 | 36 | `session` | `(op, name, len, caps)` | session id |
+| 37 | `openat` | `(dirfd, path, len, flags)` | fd |
+| 38 | `spawnx` | `(&KSpawnArgs)` | child pid |
+| 39 | `mkdirat` | `(dirfd, path, len)` | `0` |
+| 40 | `unlinkat` | `(dirfd, path, len)` | `0` |
+| 41 | `rmdirat` | `(dirfd, path, len)` | `0` |
+| 42 | `renameat` | `(olddirfd, old, len, newdirfd, new, len)` | `0` |
+| 43 | `fstatat` | `(dirfd, path, len, &KStat)` | `0` |
 
 ## notes
 
 - paths are `(pointer, length)` with no embedded nul; relative paths use cwd
 - `open` flags: `OPEN_WRITE CREATE TRUNC APPEND EXCL DIRECTORY`
+- `OPEN_TREE_WRITE` (with `OPEN_DIRECTORY`) marks a handle that may pass write rights
+  on to `openat` and the other `*at` syscalls; without it they return `ERR_PERM`
+- `*at` paths are always relative to a directory handle: no leading `/`, `~`, or `..`,
+  never cwd. `mkdirat`, `unlinkat`, `rmdirat` and `renameat` require `OPEN_TREE_WRITE`
+  on every handle used; `fstatat` only needs an open directory. confined processes may
+  use all of them
+- `spawnx` takes a `KSpawnArgs` with `path`, `path_len`, `argv`, `argc`, `fds`,
+  `fd_count`, `caps` and `flags`. `fds` is a `KFdMap{parent_fd, child_fd}` array;
+  the child gets exactly those descriptors, and inherits caps and session.
+  `SPAWNX_CONFINED` drops cwd and forbids syscalls that take global names
+  (`open`, `spawn`, `spawnx`, `mount`, ...), leaving only handle-based file access
+  through the passed descriptors
 - `open` of a raw device (block disk or `/io` hardware node) needs `CAP_DEV`, for reads too
 - `spawn` caps: `0` inherits, `(u64)-1` means none, otherwise the parent's bits are intersected;
   `session` `0` inherits, another id is only accepted from pid 1 and capped by that session's profile

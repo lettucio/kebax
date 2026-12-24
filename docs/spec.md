@@ -17,10 +17,11 @@
 
 limine loads the kernel and an initrd tarball. the kernel mounts pseudo
 filesystems, exposes boot modules through the vfs, starts pid 1 (`kinit`), and
-kinit loads `/svc/<name>` declarations and starts services with `boot=yes`.
-services with a `/svc/<name>/session` file run in that named session, with a
-private home under `/usr/<name>`. `login <name>` starts a session shell from
-`/etc/session/<name>/{caps,exec}`.
+kinit loads `/svc/<name>` declarations and starts services whose `/svc/<name>/boot`
+is `yes`. services with a `/svc/<name>/session` file run in that named session,
+with a private home under `/usr/<name>`. services with a `/svc/<name>/confine`
+file run confined with handed-down directory handles. `login <name>` starts a
+session shell from `/etc/session/<name>/{caps,exec}`.
 
 ## shutdown
 
@@ -45,6 +46,7 @@ see [DESIGN.md](../DESIGN.md).
     /svc/<name>/restart  no|always|on-fail
     /svc/<name>/caps     all|none|cap names (optional; missing means inherit)
     /svc/<name>/session  session name (optional; missing means no session)
+    /svc/<name>/confine  "path [ro|rw]" lines (optional; confined service handles)
 
 state lives in `/run/svc/status`; commands go to `/run/svc/ctl` and replies to
 `/run/svc/ack`. `login <name>` is also handled there.
