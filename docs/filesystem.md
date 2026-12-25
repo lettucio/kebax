@@ -10,9 +10,11 @@
     /data/            data streams: null, zero, rand
     /dev/             mountable devices (hd0, ...)
     /etc/             misc files (motd, session profiles)
-    /info/            live kernel stats (version, cpu, memory, display, pci, uptime, ...)
+    /info/stats/      live kernel stats (uptime, available memory, ...)
+    /info/specs/      system specs (kernel version, cpu, ...)
     /io/              virtual i/o files (console, kb, m, fb/, log)
     /mnt/             mounted filesystems
+    /net/             network channels (icmp), see network.md
     /proc/            processes
     /run/             runtime state
     /svc/             service declarations

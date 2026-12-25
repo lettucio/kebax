@@ -2,6 +2,23 @@
 
 > brief history of changes.
 
+## a4.0 [/XII/2026] (retucio)
+
+### nukleo
+
+- e1000 driver, ARP, IPv4 and ICMP echo
+- `/net/icmp`, see `docs/network.md`
+- fixed a boot panic on machines with an xHCI controller
+- USB keyboards (boot protocol, plugged straight into a root port)
+
+### ABI
+
+- `KIcmp`, `ICMP_ECHO`, `ICMP_ECHO_REPLY`, `NET_ICMP_PATH`
+
+### utils
+
+- `ping`: pings
+
 ## a3.7 [24/XII/2026] (retucio)
 
 ### nukleo

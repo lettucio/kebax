@@ -35,7 +35,7 @@ header and nasm include. see [`docs/syscalls.md`](docs/syscalls.md).
 
 ## disks and filesystems
 
-nukleo has IDE, AHCI and USB mass storage drivers, MBR/GPT partitions, ext2 and
+nukleo has IDE, AHCI and USB mass storage drivers (plus USB keyboards), MBR/GPT partitions, ext2 and
 FAT32 (read/write).
 
 ```sh
@@ -77,7 +77,7 @@ owns the iso, run targets, limine and releases.
 
 - [BUILDING.md](BUILDING.md): toolchains and build targets
 - [docs/spec.md](docs/spec.md): how the components fit together
-- [docs/filesystem.md](docs/filesystem.md), [docs/syscalls.md](docs/syscalls.md)
+- [docs/](docs/): specific documentation (ABI, network, capabilities, fs)
 - [CHANGELOG.md](CHANGELOG.md): brief release notes
 - [DESIGN.md](DESIGN.md): read before contributing
 

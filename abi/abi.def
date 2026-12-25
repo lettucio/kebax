@@ -121,6 +121,8 @@ const SEEK_SET       0
 const SEEK_CUR       1
 const SEEK_END       2
 
+const ICMP_ECHO_REPLY 0   # KIcmp types
+const ICMP_ECHO       8
 const MOUNT_RDONLY   1    # mount() flag
 const PATH_MAX       255  # longest path a syscall takes, in bytes
 const DIRENT_NAME_MAX 255 # longest name in a directory entry
@@ -205,4 +207,16 @@ typedef struct {
     u64 caps;        // 0 inherits, -1 means none
     u64 flags;       // SPAWNX_*
 } KSpawnArgs;
+
+#define NET_ICMP_PATH "/net/icmp"
+
+// one echo packet on /net/icmp. everything is in network byte order
+typedef struct {
+    u8 address[4];   // destination when writing, source when reading
+    u8 type;         // ICMP_ECHO*
+    u8 code;
+    u16 checksum;    // over `type` and everything after it
+    u16 id;
+    u16 sequence;
+} KIcmp;
 c-end
