@@ -2,7 +2,27 @@
 
 > brief history of changes.
 
-## a4.0 [/XII/2026] (retucio)
+## a4.1 [25/XII/2026] (retucio)
+
+- components are picked in `config.mk`
+
+### utils
+
+- `lsusb`: lists USB devices
+
+### nukleo
+
+- USB layer (`bus/usb`), with the xHCI, mass storage and keyboard drivers split apart
+- `/info/stats/usb`
+- `/info/specs/console_columns`
+- made lack of serial (`COM1`) not panic anymore
+- fixed scrolling lag, caused by the framebuffer calling `memmove` on video mem, one byte at a time
+
+### kristalera
+
+- virtual canvas
+
+## a4.0 [25/XII/2026] (retucio)
 
 ### nukleo
 

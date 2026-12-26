@@ -2,24 +2,28 @@
 # kebax
 # integration repo / metarepo
 #
-# combines the independent components (git submodules) into one bootable image:
-#   nukleo/      kernel
-#   kapa/        userspace runtime
-#   komienzo/    init (kinit)
-#   koncha/      shell (ksh)
-#   kristalera/  gui (kwm)
-#   utils/       util binaries
-#
+# combines the independent components (git submodules) into one bootable image.
+# needed components:
+#  - nukleo/ (kernel)
+#  - kapa (userspace runtime)
+# rest are optional (picked in config.mk):
+#  - komienzo/ (init)
+#  - koncha/ (shell)
+#  - kristalera/ ("WM")
 # ===============================================================
+
+include config.mk
 
 # ===== LAYOUT =====
 
-NUKLEO   := $(CURDIR)/nukleo
-KAPA     := $(CURDIR)/kapa
-KOMIENZO := $(CURDIR)/komienzo
-KONCHA   := $(CURDIR)/koncha
-UTILS    := $(CURDIR)/utils
-KRISTALERA := $(CURDIR)/kristalera
+NUKLEO := $(CURDIR)/nukleo
+KAPA   := $(CURDIR)/kapa
+
+ifeq ($(INIT_DIR),)
+  $(error INIT_DIR is empty, but the system needs an init. see config.mk)
+endif
+
+COMPONENTS := $(strip $(INIT_DIR) $(SHELL_DIR) $(GUI_DIR) $(UTILS_DIR))
 
 BUILD_DIR  := build
 ISO_DIR    := $(BUILD_DIR)/iso
@@ -27,9 +31,13 @@ LIMINE_DIR := $(CURDIR)/limine
 
 # artifacts produced by the component repos
 KERNEL    := $(NUKLEO)/build/kebax.elf
-INIT_ELF  := $(KOMIENZO)/build/kinit.elf
-SHELL_ELF := $(KONCHA)/build/ksh.elf
-GUI_ELF   := $(KRISTALERA)/build/kwm.elf
+INIT_ELF  := $(INIT_DIR)/build/$(INIT_BIN)
+SHELL_ELF := $(SHELL_DIR)/build/$(SHELL_BIN)
+GUI_ELF   := $(GUI_DIR)/build/$(GUI_BIN)
+
+# where the shell and the GUI end up in the image
+SHELL_PATH := /bin/sys/$(basename $(SHELL_BIN))
+GUI_PATH   := /bin/sys/$(basename $(GUI_BIN))
 
 # ===== VERSION =====
 
@@ -90,7 +98,7 @@ CHECK_ABI := $(CURDIR)/scripts/check-abi.sh
 
 .PHONY: all abi iso run run-uefi debug release verifyrelease cleanreleases \
         submodules check-submodules \
-        kernel kapa komienzo koncha utils kristalera check-abi clean distclean
+        kernel kapa $(COMPONENTS) check-abi clean distclean
 
 # ===== SUBMODULES =====
 
@@ -98,9 +106,10 @@ submodules:
 	git submodule update --init --recursive
 
 check-submodules:
-	@test -f $(NUKLEO)/Makefile && test -f $(KAPA)/Makefile && \
-		test -f $(KOMIENZO)/Makefile && test -f $(KONCHA)/Makefile || \
-		{ echo "error: submodules are not initialized; run 'make submodules'"; exit 1; }
+	@for dir in $(NUKLEO) $(KAPA) $(COMPONENTS); do \
+		test -f $$dir/Makefile || \
+		{ echo "error: no $$dir/Makefile; run 'make submodules' or check config.mk"; exit 1; }; \
+	done
 
 # ===== COMPONENTS =====
 
@@ -112,17 +121,8 @@ kernel: | check-submodules
 kapa: | check-submodules
 	$(MAKE) -C $(KAPA) PLATFORM=$(PLATFORM)
 
-komienzo: kapa | check-submodules
-	$(MAKE) -C $(KOMIENZO) KAPA=$(KAPA) PLATFORM=$(PLATFORM)
-
-koncha: kapa | check-submodules
-	$(MAKE) -C $(KONCHA) KAPA=$(KAPA) PLATFORM=$(PLATFORM)
-
-utils: kapa | check-submodules
-	$(MAKE) -C $(UTILS) KAPA=$(KAPA) PLATFORM=$(PLATFORM)
-
-kristalera: kapa | check-submodules
-	$(MAKE) -C $(KRISTALERA) KAPA=$(KAPA) PLATFORM=$(PLATFORM)
+$(COMPONENTS): kapa | check-submodules
+	$(MAKE) -C $@ KAPA=$(KAPA) PLATFORM=$(PLATFORM)
 
 define GEN_ABI
 	./scripts/gen-abi.sh $(1) > $(2).tmp || { rm -f $(2).tmp; exit 1; }
@@ -151,62 +151,66 @@ disk:
 
 iso: $(ISO)
 
-INITRD_DIR := initrd
-UTIL_PROGS := $(shell $(MAKE) -s -C $(UTILS) PLATFORM=$(PLATFORM) list-progs)
-$(BUILD_DIR)/initrd.tar: koncha komienzo utils kristalera $(shell find $(INITRD_DIR) -type f 2>/dev/null)
-	@mkdir -p $(BUILD_DIR) $(INITRD_DIR)/bin/sys $(INITRD_DIR)/bin/usr \
-		$(INITRD_DIR)/conf $(INITRD_DIR)/etc/session/demo \
-		$(INITRD_DIR)/etc/session/sys $(INITRD_DIR)/svc/koncha \
-		$(INITRD_DIR)/svc/kristalera $(INITRD_DIR)/sys
-	@find $(INITRD_DIR)/bin -type f -exec rm -f {} +
+# put together from scratch every time because of config.mk
+STAGE := $(BUILD_DIR)/initrd
+UTIL_PROGS = $(if $(UTILS_DIR),$(shell $(MAKE) -s -C $(UTILS_DIR) PLATFORM=$(PLATFORM) list-progs))
 
-	# binaries
-	cp $(SHELL_ELF) $(INITRD_DIR)/bin/sys/ksh  # koncha (shell)
-	cp $(GUI_ELF) $(INITRD_DIR)/bin/sys/kwm    # kristalera ("WM")
+$(BUILD_DIR)/initrd.tar: $(COMPONENTS)
+	@rm -rf $(STAGE)
+	@mkdir -p $(STAGE)/bin/sys $(STAGE)/bin/usr $(STAGE)/conf $(STAGE)/etc \
+		$(STAGE)/svc $(STAGE)/sys
+
+	# utils
 	@for prog in $(UTIL_PROGS); do \
-		cp "$(UTILS)/build/$$prog.elf" "$(INITRD_DIR)/bin/sys/$$prog"; \
+		cp "$(UTILS_DIR)/build/$$prog.elf" "$(STAGE)/bin/sys/$$prog"; \
 	done
 
 	# motd (hello message)
 	@printf 'welcome to kebax!! :D\n\nsee available commands with `help`\n' \
-		> $(INITRD_DIR)/etc/motd
+		> $(STAGE)/etc/motd
 
 	# fstab (mounting instructions)
-	@printf '# <source> <target> [ro]\n# komienzo mounts these at boot; a missing disk is skipped\n/dev/hd0 /mnt\n' \
-		> $(INITRD_DIR)/sys/fstab
+	@printf '# <source> <target> [ro]\n# init mounts these at boot; a missing disk is skipped\n/dev/hd0 /mnt\n' \
+		> $(STAGE)/sys/fstab
 
-	# services: koncha
-	@printf '/bin/sys/ksh\n' > $(INITRD_DIR)/svc/koncha/exec
-	@printf 'yes\n' > $(INITRD_DIR)/svc/koncha/boot
-	@printf 'always\n' > $(INITRD_DIR)/svc/koncha/restart
-	@printf 'mount,dev,proc,svc\n' > $(INITRD_DIR)/svc/koncha/caps
-	@printf 'sys\n' > $(INITRD_DIR)/svc/koncha/session
+ifneq ($(SHELL_DIR),)
+	# shell, its service and the sessions
+	cp $(SHELL_ELF) $(STAGE)$(SHELL_PATH)
+	@mkdir -p $(STAGE)/svc/shell $(STAGE)/etc/session/demo $(STAGE)/etc/session/sys
+	@printf '$(SHELL_PATH)\n' > $(STAGE)/etc/shell
+	@printf '$(SHELL_PATH)\n' > $(STAGE)/svc/shell/exec
+	@printf 'yes\n' > $(STAGE)/svc/shell/boot
+	@printf 'always\n' > $(STAGE)/svc/shell/restart
+	@printf 'mount,dev,proc,svc\n' > $(STAGE)/svc/shell/caps
+	@printf 'sys\n' > $(STAGE)/svc/shell/session
+	@printf '$(SHELL_PATH)\n' > $(STAGE)/etc/session/demo/exec
+	@printf 'mount,dev,proc\n' > $(STAGE)/etc/session/demo/caps
+	@printf '$(SHELL_PATH)\n' > $(STAGE)/etc/session/sys/exec
+	@printf 'mount,dev,proc,svc\n' > $(STAGE)/etc/session/sys/caps
+endif
 
-	# services: kristalera
-	@printf '/bin/sys/kwm\n' > $(INITRD_DIR)/svc/kristalera/exec
-	@printf 'yes\n' > $(INITRD_DIR)/svc/kristalera/boot
-	@printf 'on-fail\n' > $(INITRD_DIR)/svc/kristalera/restart
-	@printf 'dev\n' > $(INITRD_DIR)/svc/kristalera/caps
+ifneq ($(GUI_DIR),)
+	# GUI and its service
+	cp $(GUI_ELF) $(STAGE)$(GUI_PATH)
+	@mkdir -p $(STAGE)/svc/gui
+	@printf '$(GUI_PATH)\n' > $(STAGE)/svc/gui/exec
+	@printf 'yes\n' > $(STAGE)/svc/gui/boot
+	@printf 'on-fail\n' > $(STAGE)/svc/gui/restart
+	@printf 'dev\n' > $(STAGE)/svc/gui/caps
+endif
 
-	# sessions: demo
-	@printf '/bin/sys/ksh\n' > $(INITRD_DIR)/etc/session/demo/exec
-	@printf 'mount,dev,proc\n' > $(INITRD_DIR)/etc/session/demo/caps
-
-	# sessions: sys
-	@printf '/bin/sys/ksh\n' > $(INITRD_DIR)/etc/session/sys/exec
-	@printf 'mount,dev,proc,svc\n' > $(INITRD_DIR)/etc/session/sys/caps
+	# your own files
+	@if [ -d "$(OVERLAY)" ]; then cp -R $(OVERLAY)/. $(STAGE)/; fi
 
 	# create initrd
-	tar --format=ustar -C $(INITRD_DIR) -cf $@ bin conf etc svc sys
+	tar --format=ustar -C $(STAGE) -cf $@ $$(ls $(STAGE))
 
-$(ISO): check-abi kernel komienzo koncha utils kristalera $(BUILD_DIR)/initrd.tar limine.conf | $(LIMINE_TOOL)
-	@test -f "$(INIT_ELF)"  || { echo "error: $(INIT_ELF) not found"; exit 1; }
-	@test -f "$(SHELL_ELF)" || { echo "error: $(SHELL_ELF) not found"; exit 1; }
+$(ISO): check-abi kernel $(COMPONENTS) $(BUILD_DIR)/initrd.tar limine.conf | $(LIMINE_TOOL)
+	@test -f "$(INIT_ELF)" || { echo "error: $(INIT_ELF) not found"; exit 1; }
 	rm -rf $(ISO_DIR)
 	mkdir -p $(ISO_DIR)/boot/limine $(ISO_DIR)/EFI/BOOT
 	cp $(KERNEL) $(ISO_DIR)/boot/kebax.elf
-	cp $(INIT_ELF) $(ISO_DIR)/boot/kinit.elf
-	cp $(SHELL_ELF) $(ISO_DIR)/boot/ksh.elf
+	cp $(INIT_ELF) $(ISO_DIR)/boot/init.elf
 	cp $(BUILD_DIR)/initrd.tar $(ISO_DIR)/boot/initrd.tar
 	cp limine.conf $(ISO_DIR)/boot/limine/
 	@if [ -n "$(CMDLINE)" ]; then printf '    cmdline: %s\n' '$(CMDLINE)' >> $(ISO_DIR)/boot/limine/limine.conf; fi
@@ -286,10 +290,7 @@ cleanreleases:
 
 clean:
 	$(MAKE) -C $(KAPA) PLATFORM=$(PLATFORM) clean
-	$(MAKE) -C $(KOMIENZO) clean
-	$(MAKE) -C $(KONCHA) clean
-	$(MAKE) -C $(UTILS) clean
-	$(MAKE) -C $(KRISTALERA) clean
+	@for dir in $(COMPONENTS); do $(MAKE) -C $$dir clean || exit 1; done
 	$(MAKE) -C $(NUKLEO) PLATFORM=$(PLATFORM) clean
 	rm -rf $(BUILD_DIR) $(CURDIR)/kebax*.iso
 

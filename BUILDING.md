@@ -70,3 +70,19 @@ the shell searches `/bin/sys`, `/bin/usr` and `/bin`.
     make clean          # component build dirs and the local iso
     make distclean      # also remove downloaded limine
     make cleanreleases  # remove release folders and root isos
+
+## choosing components
+
+`config.mk` picks the init, shell, GUI and utils. leave a `_DIR` empty to drop
+one, e.g. `make iso GUI_DIR=` boots straight into the shell. 
+
+init is required.
+
+the kernel runs the init binary as pid 1 and assumes nothing else about it. 
+
+the files in `/svc`, `/etc/session` and `/sys/fstab` are komienzo's formats, so a
+different init has to read them or ignore them. 
+
+`svc` and `restart` in utils talk to komienzo through `/run/svc`.
+
+the initrd is generated in `build/initrd/`. put your own files in `overlay/`.
