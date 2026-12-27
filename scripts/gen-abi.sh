@@ -27,6 +27,12 @@ if [ "$1" = asm ]; then
     exit 0
 fi
 
+# the license header is nukleo's, for now
+if [ "$1" = kernel ]; then
+    printf '// SPDX-License-Identifier: MIT\n// Copyright (c) 2026 kebax contributors\n\n'
+    printf '/*\n * syscall numbers, errors and constants shared with userspace\n */\n\n'
+fi
+
 awk -v types="$types" '
 function fail(msg) { print "abi.def:" NR ": " msg > "/dev/stderr"; bad = 1; exit 1 }
 function esc(s,   out, i, c) {

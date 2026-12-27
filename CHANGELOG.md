@@ -2,6 +2,23 @@
 
 > brief history of changes.
 
+## a4.2 [26/XII/2026] (retucio (w/ help of AI))
+
+### nukleo
+
+- arch abstraction layer: x86_64 code lives in `src/arch/x86_64/`
+- Limine support is shared and opt-in (`BOOT_PROTO`), PCI config access is per arch
+- device tree parser, for archs that need one
+- license header and a short description in source and build files
+- fixed an off-by-one in `boot_get_memmap_entry()`
+- fixed `CC`/`LD` defaults being ignored, which broke the Windows build
+- stronger DMA barriers in the AHCI and xHCI drivers
+- added license header to all files
+
+### metarepo
+
+- `gen-abi.sh` adds the license header to the kernel's `abi.h`
+
 ## a4.1 [25/XII/2026] (retucio)
 
 - components are picked in `config.mk`
