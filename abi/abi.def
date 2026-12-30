@@ -50,6 +50,7 @@ syscall  unlinkat  40    # (dirfd, path, len)
 syscall  rmdirat   41    # (dirfd, path, len)
 syscall  renameat  42    # (olddirfd, old, len, newdirfd, new, len)
 syscall  fstatat   43    # (dirfd, path, len, KStat*)
+syscall  poll      44    # (KPollFd*, count, timeout_ns) -> ready count
 
 error INTR   -1   interrupted
 error SEGV   -2   bad pointer
@@ -72,6 +73,7 @@ error BUSY   -18  busy (mounted, or in use)
 error NOSPC  -19  no space left on device
 error XDEV   -20  cannot move between filesystems
 error PIPE   -21  broken pipe
+error AGAIN  -22  would block
 
 const INIT_PID       1    # the first process
 const FD_STDIN       0
@@ -112,6 +114,12 @@ const OPEN_APPEND    8    # every write goes to the end of the file
 const OPEN_EXCL      16   # with OPEN_CREATE: fail if it exists
 const OPEN_DIRECTORY 32   # fail unless it is a directory
 const OPEN_TREE_WRITE 64  # with OPEN_DIRECTORY: openat() may write below this handle
+const OPEN_NONBLOCK  128  # reads/writes on pollable nodes return ERR_AGAIN instead of blocking
+
+const POLL_IN        1    # poll(): data available to read
+const POLL_OUT       2    # poll(): space available to write
+const POLL_ERR       4    # poll(): error or bad descriptor
+const POLL_HUP       8    # poll(): other end closed
 const SPAWNX_CONFINED 1   # spawnx flag: no cwd, and no syscalls that take global names
 
 const POWER_OFF      0    # power(): sync, then switch the machine off
@@ -191,6 +199,13 @@ typedef struct {
     u32 width;
     u32 height;
 } KRect;
+
+typedef struct {
+    i32 fd;
+    u32 events;      // POLL_* requested
+    u32 revents;     // POLL_* ready
+    u32 reserved;
+} KPollFd;
 
 typedef struct {
     u32 parent_fd;

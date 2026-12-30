@@ -67,13 +67,21 @@ return `ERR_NOSYS`.
 | 41 | `rmdirat` | `(dirfd, path, len)` | `0` |
 | 42 | `renameat` | `(olddirfd, old, len, newdirfd, new, len)` | `0` |
 | 43 | `fstatat` | `(dirfd, path, len, &KStat)` | `0` |
+| 44 | `poll` | `(KPollFd*, count, timeout_ns)` | ready count |
 
 ## notes
 
 - paths are `(pointer, length)` with no embedded nul; relative paths use cwd
-- `open` flags: `OPEN_WRITE CREATE TRUNC APPEND EXCL DIRECTORY`
+- `open` flags: `OPEN_WRITE CREATE TRUNC APPEND EXCL DIRECTORY NONBLOCK`
 - `OPEN_TREE_WRITE` (with `OPEN_DIRECTORY`) marks a handle that may pass write rights
   on to `openat` and the other `*at` syscalls; without it they return `ERR_PERM`
+- `OPEN_NONBLOCK` makes reads/writes on pollable nodes (`/io/kb`, `/io/m`, pipes)
+  return `ERR_AGAIN` when no data or space is ready instead of blocking
+- `poll` takes `KPollFd{fd, events, revents, reserved}`: `POLL_IN`, `POLL_OUT`
+  are requested events, `POLL_ERR` and `POLL_HUP` are always reported. a negative
+  `timeout_ns` waits forever, `0` checks once, a positive value waits (at ms
+  resolution) until something is ready or the timeout expires. pollable devices
+  are `/io/kb`, `/io/m` and pipes; other nodes are always reported ready
 - `*at` paths are always relative to a directory handle: no leading `/`, `~`, or `..`,
   never cwd. `mkdirat`, `unlinkat`, `rmdirat` and `renameat` require `OPEN_TREE_WRITE`
   on every handle used; `fstatat` only needs an open directory. confined processes may
