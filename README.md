@@ -16,8 +16,8 @@ see [releases](https://git.retucio.me/kebax/kebax/releases/) for, well, releases
 make release       # build release folder with checksums
 make submodules    # fetch component submodules after a plain clone
 make iso           # build ./kebax-<version>.iso
-make run           # build and boot in qemu (bios)
-make run-uefi      # build and boot in qemu (uefi)
+make run           # build and boot in qemu (bios, limine)
+make run-uefi      # build and boot in qemu (uefi, arranke)
 make debug         # boot paused, waiting for gdb on port 10601
 make abi           # regenerate abi headers from abi/abi.def
 make check-abi     # fail on stale headers or raw syscall numbers
@@ -50,6 +50,7 @@ see [`docs/filesystem.md`](docs/filesystem.md).
 the components are git submodules pinned to a commit each:
 
 ```
+arranke/     arranke, the UEFI boot loader (BOOTX64.EFI)
 nukleo/      kernel (kebax.elf)
 kapa/        userspace runtime (libkapa.a)
 komienzo/    init / service supervisor (kinit.elf)

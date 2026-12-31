@@ -1,3 +1,8 @@
+[submodule "arranke"]
+	path = arranke
+	url = https://git.retucio.me/kebax/arranke.git
+	branch = master
+
 [submodule "nukleo"]
 	path = nukleo
 	url = https://git.retucio.me/kebax/nukleo.git

@@ -2,6 +2,17 @@
 
 > brief history of changes.
 
+## a4.3 [31/XII/2026]
+
+### arranke
+
+- `make esp` builds the FAT boot image, which `mkiso.sh` now uses too
+
+### metarepo
+
+- arranke (`arranke/`) boots UEFI, picked with `BOOT_DIR` in `config.mk`
+- BIOS still boots with limine
+
 ## a4.2 [26/XII/2026] (retucio (w/ help of AI))
 
 ### nukleo

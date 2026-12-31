@@ -7,6 +7,7 @@
 #  - nukleo/ (kernel)
 #  - kapa (userspace runtime)
 # rest are optional (picked in config.mk):
+#  - arranke/ (UEFI boot loader)
 #  - komienzo/ (init)
 #  - koncha/ (shell)
 #  - kristalera/ ("WM")
@@ -23,11 +24,21 @@ ifeq ($(INIT_DIR),)
   $(error INIT_DIR is empty, but the system needs an init. see config.mk)
 endif
 
+# the boot loader is not in COMPONENTS: it needs no kapa and is not in the initrd
 COMPONENTS := $(strip $(INIT_DIR) $(SHELL_DIR) $(GUI_DIR) $(UTILS_DIR))
 
 BUILD_DIR  := build
 ISO_DIR    := $(BUILD_DIR)/iso
 LIMINE_DIR := $(CURDIR)/limine
+
+# the UEFI boot image on the ISO
+ifeq ($(BOOT_DIR),)
+  EFI_IMG := boot/limine/limine-uefi-cd.bin
+  EFI_APP := $(LIMINE_DIR)/BOOTX64.EFI
+else
+  EFI_IMG := boot/efi.img
+  EFI_APP := $(BOOT_DIR)/build/$(BOOT_BIN)
+endif
 
 # artifacts produced by the component repos
 KERNEL    := $(NUKLEO)/build/kebax.elf
@@ -98,7 +109,7 @@ CHECK_ABI := $(CURDIR)/scripts/check-abi.sh
 
 .PHONY: all abi iso run run-uefi debug release verifyrelease cleanreleases \
         submodules check-submodules \
-        kernel kapa $(COMPONENTS) check-abi clean distclean
+        kernel kapa $(BOOT_DIR) $(COMPONENTS) check-abi clean distclean
 
 # ===== SUBMODULES =====
 
@@ -106,7 +117,7 @@ submodules:
 	git submodule update --init --recursive
 
 check-submodules:
-	@for dir in $(NUKLEO) $(KAPA) $(COMPONENTS); do \
+	@for dir in $(NUKLEO) $(KAPA) $(BOOT_DIR) $(COMPONENTS); do \
 		test -f $$dir/Makefile || \
 		{ echo "error: no $$dir/Makefile; run 'make submodules' or check config.mk"; exit 1; }; \
 	done
@@ -120,6 +131,9 @@ kernel: | check-submodules
 
 kapa: | check-submodules
 	$(MAKE) -C $(KAPA) PLATFORM=$(PLATFORM)
+
+$(BOOT_DIR): | check-submodules
+	$(MAKE) -C $@ PLATFORM=$(PLATFORM)
 
 $(COMPONENTS): kapa | check-submodules
 	$(MAKE) -C $@ KAPA=$(KAPA) PLATFORM=$(PLATFORM)
@@ -205,7 +219,7 @@ endif
 	# create initrd
 	tar --format=ustar -C $(STAGE) -cf $@ $$(ls $(STAGE))
 
-$(ISO): check-abi kernel $(COMPONENTS) $(BUILD_DIR)/initrd.tar limine.conf | $(LIMINE_TOOL)
+$(ISO): check-abi kernel $(BOOT_DIR) $(COMPONENTS) $(BUILD_DIR)/initrd.tar limine.conf | $(LIMINE_TOOL)
 	@test -f "$(INIT_ELF)" || { echo "error: $(INIT_ELF) not found"; exit 1; }
 	rm -rf $(ISO_DIR)
 	mkdir -p $(ISO_DIR)/boot/limine $(ISO_DIR)/EFI/BOOT
@@ -216,11 +230,21 @@ $(ISO): check-abi kernel $(COMPONENTS) $(BUILD_DIR)/initrd.tar limine.conf | $(L
 	@if [ -n "$(CMDLINE)" ]; then printf '    cmdline: %s\n' '$(CMDLINE)' >> $(ISO_DIR)/boot/limine/limine.conf; fi
 	cp $(LIMINE_DIR)/limine-bios.sys $(LIMINE_DIR)/limine-bios-cd.bin \
 		$(LIMINE_DIR)/limine-uefi-cd.bin $(ISO_DIR)/boot/limine/
-	cp $(LIMINE_DIR)/BOOTX64.EFI $(ISO_DIR)/EFI/BOOT/
+	cp $(EFI_APP) $(ISO_DIR)/EFI/BOOT/BOOTX64.EFI
+ifneq ($(BOOT_DIR),)
+	# the loader can only read its own FAT image, so the boot files go in there too
+	rm -rf $(BUILD_DIR)/esp
+	mkdir -p $(BUILD_DIR)/esp/boot/limine
+	cp $(ISO_DIR)/boot/kebax.elf $(ISO_DIR)/boot/init.elf $(ISO_DIR)/boot/initrd.tar \
+		$(BUILD_DIR)/esp/boot/
+	cp $(ISO_DIR)/boot/limine/limine.conf $(BUILD_DIR)/esp/boot/limine/
+	$(MAKE) -C $(BOOT_DIR) PLATFORM=$(PLATFORM) esp \
+		ROOT=$(CURDIR)/$(BUILD_DIR)/esp IMG=$(CURDIR)/$(ISO_DIR)/$(EFI_IMG)
+endif
 	xorriso -as mkisofs -R -r -J \
 		-b boot/limine/limine-bios-cd.bin -no-emul-boot -boot-load-size 4 -boot-info-table \
 		-hfsplus -apm-block-size 2048 \
-		--efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image \
+		--efi-boot $(EFI_IMG) -efi-boot-part --efi-boot-image \
 		--protective-msdos-label $(ISO_DIR) -o $@
 	$(LIMINE_TOOL) bios-install $@
 	@echo ">> ISO ready: $@"
@@ -290,7 +314,7 @@ cleanreleases:
 
 clean:
 	$(MAKE) -C $(KAPA) PLATFORM=$(PLATFORM) clean
-	@for dir in $(COMPONENTS); do $(MAKE) -C $$dir clean || exit 1; done
+	@for dir in $(BOOT_DIR) $(COMPONENTS); do $(MAKE) -C $$dir PLATFORM=$(PLATFORM) clean || exit 1; done
 	$(MAKE) -C $(NUKLEO) PLATFORM=$(PLATFORM) clean
 	rm -rf $(BUILD_DIR) $(CURDIR)/kebax*.iso
 

@@ -6,6 +6,7 @@
 
 | path | role | binary |
 |------|------|--------|
+| `arranke/` | arranke, UEFI boot loader | `BOOTX64.EFI` |
 | `nukleo/` | kernel | `kebax.elf` |
 | `kapa/` | freestanding runtime + syscall wrappers | `libkapa.a` |
 | `komienzo/` | pid 1, service supervisor | `kinit.elf` |
@@ -15,13 +16,26 @@
 
 ## boot
 
-limine loads the kernel and an initrd tarball. the kernel mounts pseudo
+a boot loader loads the kernel and an initrd tarball, using the limine boot
+protocol and `limine.conf`. on UEFI that is arranke (`arranke/`), on BIOS it is
+limine. the kernel mounts pseudo
 filesystems, exposes boot modules through the vfs, starts pid 1 (`kinit`), and
 kinit loads `/svc/<name>` declarations and starts services whose `/svc/<name>/boot`
 is `yes`. services with a `/svc/<name>/session` file run in that named session,
 with a private home under `/usr/<name>`. services with a `/svc/<name>/confine`
 file run confined with handed-down directory handles. `login <name>` starts a
 session shell from `/etc/session/<name>/{caps,exec}`.
+
+## boot loader
+
+`BOOT_DIR` in `config.mk` picks the UEFI loader. a replacement needs:
+
+- `make PLATFORM=<platform>` to build `build/$(BOOT_BIN)`
+- `make esp ROOT=<dir> IMG=<file>` to build a FAT EFI image holding itself and
+  everything in `<dir>`
+- `make clean`
+- to boot the files described by `boot/limine/limine.conf` with the limine
+  protocol (base revision 6)
 
 ## shutdown
 

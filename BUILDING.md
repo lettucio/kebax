@@ -3,12 +3,13 @@
 ## requirements
 
 - gnu make, gcc, nasm, ar, tar, xorriso
+- clang, lld and mtools for the UEFI boot loader (not needed with `BOOT_DIR=`)
 - git submodules (limine is fetched by `make limine`)
 - `qemu-system-x86_64` for `make run`
 
 ### for Arch Linux
 
-`sudo pacman -S git make gcc nasm ar tar xorriso qemu-system-x86_64`
+`sudo pacman -S git make gcc nasm ar tar xorriso qemu-system-x86_64 clang lld mtools`
 
 ### for MSYS2 UCRT64 (Windows)
 
@@ -17,6 +18,7 @@
 ```sh
 pacman -S git make xorriso mingw-w64-ucrt-x86_64-diffutils \
         mingw-w64-ucrt-x86_64-llvm mingw-w64-ucrt-x86_64-clang \
+        mingw-w64-ucrt-x86_64-lld mingw-w64-ucrt-x86_64-mtools \
         mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-qemu \
         mingw-w64-ucrt-x86_64-ncurses  # apparently a qemu dep
 ```
@@ -44,6 +46,7 @@ make verifyrelease # verify a release folder's checksum and signature
 
 each component has its own makefile:
 
+    make -C arranke                     # BOOTX64.EFI
     make -C nukleo                      # kernel elf
     make -C kapa                        # libkapa.a + crt0.o
     make -C komienzo                    # kinit.elf
@@ -73,10 +76,12 @@ the shell searches `/bin/sys`, `/bin/usr` and `/bin`.
 
 ## choosing components
 
-`config.mk` picks the init, shell, GUI and utils. leave a `_DIR` empty to drop
+`config.mk` picks the boot loader, init, shell, GUI and utils. leave a `_DIR` empty to drop
 one, e.g. `make iso GUI_DIR=` boots straight into the shell. 
 
 init is required.
+
+`make iso BOOT_DIR=` drops arranke and lets limine boot UEFI as well as BIOS.
 
 the kernel runs the init binary as pid 1 and assumes nothing else about it. 
 
