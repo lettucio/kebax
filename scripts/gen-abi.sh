@@ -29,7 +29,7 @@ fi
 
 # the license header is nukleo's, for now
 if [ "$1" = kernel ]; then
-    printf '// SPDX-License-Identifier: MIT\n// Copyright (c) 2026 kebax contributors\n\n'
+    printf '// SPDX-License-Identifier: MIT\n// Copyright (c) 2027 kebax contributors\n\n'
     printf '/*\n * syscall numbers, errors and constants shared with userspace\n */\n\n'
 fi
 
